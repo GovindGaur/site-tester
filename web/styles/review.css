@@ -1,0 +1,750 @@
+/* Carried over from the <style> block in public/review.html, unchanged.
+
+   This is the only page in the app somebody without an account ever sees, so
+   it carries no backoffice chrome: no nav, no links back into the app, and
+   nothing that hints at what else lives here. */
+html, body { height: 100%; }
+body { display: flex; flex-direction: column; overflow: hidden; }
+
+/* ---------------- The bar ----------------
+   At the bottom of the window, below the page under review. The middle cluster
+   is centred on the *window* — absolutely positioned rather than laid out
+   between the other two — so the mode switch does not drift sideways when a
+   long review title lengthens the left cluster. The left and right clusters
+   keep clear of it by capping their own width.
+
+   --bar and not --accent, which is what this was while the accent was a dark
+   violet. The whole bar is built out of rgba(255,255,255,…) — its border, its
+   button fills, the mode switch's track, the knob — and every one of those
+   assumes something dark underneath. A lime bar erases all of them at once, so
+   the bar keeps its own near-black token instead. That is also what the brand
+   does: simuldigital.co.uk runs a dark header and spends the lime on the
+   buttons, which on this page are the pins and the send button below. */
+.bar {
+  flex: 0 0 auto; position: relative;
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 9px 14px; background: var(--bar); color: var(--on-bar);
+  border-top: 1px solid rgba(255,255,255,.14);
+}
+/* Wrapping is set here rather than only in the narrow media query: the left
+   cluster's buttons have a floor of roughly 450px once the title has collapsed,
+   and without wrapping the last of them is simply pushed off the screen. At
+   wide widths there is nothing to wrap, so this costs nothing. */
+.bar .cluster { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.bar .cluster.left, .bar .cluster.right { max-width: calc(50% - 130px); }
+.bar .cluster.centre {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+}
+
+.brand { flex: 0 0 auto; display: block; opacity: .92; margin-right: 2px; }
+
+/* The title, and the one line of context that used to be a whole second row.
+   The rest — the URL, when it was captured — is on the tooltip:
+   a reviewer needs it once, not permanently. */
+.bar .what { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bar .title {
+  font-size: 13.5px; font-weight: 600; color: var(--on-bar); text-decoration: none;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.bar .title:hover { text-decoration: underline; }
+
+.badge {
+  flex: 0 0 auto;
+  padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .04em;
+  background: rgba(255,255,255,.16);
+}
+.badge.open { background: rgba(5,150,105,.9); }
+.badge.paused, .badge.expired { background: rgba(217,119,6,.95); }
+.badge.closed { background: rgba(115,115,115,.9); }
+
+/* Every plain button in the bar. */
+.barbtn {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px;
+  background: rgba(255,255,255,.12); border: 1px solid transparent;
+  color: var(--on-bar); font: inherit; font-size: 12.5px;
+  padding: 6px 11px; border-radius: 8px; cursor: pointer; white-space: nowrap;
+}
+.barbtn:hover { background: rgba(255,255,255,.22); }
+.barbtn.on { background: rgba(255,255,255,.24); border-color: rgba(255,255,255,.34); }
+.barbtn:disabled { opacity: .5; cursor: not-allowed; }
+.barbtn:focus-visible, .avatar:focus-visible,
+.seg button:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+
+/* Segmented control: the capture width. */
+.seg {
+  flex: 0 0 auto; display: flex; border: 1px solid rgba(255,255,255,.3);
+  border-radius: 8px; overflow: hidden;
+}
+.seg button {
+  background: none; border: 0; color: var(--on-bar); font: inherit; font-size: 12px;
+  padding: 5px 10px; cursor: pointer; opacity: .68; white-space: nowrap;
+}
+.seg button + button { border-left: 1px solid rgba(255,255,255,.2); }
+/* Selected. Deliberately not `--gold`, and not `--accent` either: a theme is
+   free to make its highlight a shade of whatever the bar is wearing — the
+   violet palette this replaced did, and the highlight then vanished into the
+   bar. A light pill with the bar's own colour as ink cannot vanish, whatever
+   the rest of the palette does. */
+.seg button.on {
+  background: var(--on-bar); color: var(--bar);
+  opacity: 1; font-weight: 600;
+}
+.seg button:disabled { opacity: .34; cursor: not-allowed; }
+
+/* The width switcher, drawn rather than named. Square buttons so the three
+   shapes sit on one baseline at the same size, whatever their proportions. */
+.seg.icons button {
+  position: relative; display: grid; place-items: center;
+  width: 32px; height: 26px; padding: 0;
+}
+.seg.icons .icon { width: 16px; height: 16px; }
+.seg.icons button:not(.on):hover { background: rgba(255,255,255,.14); opacity: .9; }
+/* Not captured for the page on screen — what the `+` used to say. On the shape
+   rather than beside it, so the row keeps its rhythm. */
+.seg.icons .dot {
+  position: absolute; top: 3px; right: 4px;
+  width: 5px; height: 5px; border-radius: 50%; background: var(--accent);
+  box-shadow: 0 0 0 1.5px var(--bar);
+}
+/* On the selected button the dot sits on a light pill, so it takes the bar's
+   colour and rings itself in the pill instead of the other way round. */
+.seg.icons button.on .dot { background: var(--bar); box-shadow: 0 0 0 1.5px var(--on-bar); }
+/* Being captured right now: the same dot, breathing. */
+.seg.icons button.busy .dot { animation: seg-dot 1s ease-in-out infinite; }
+@keyframes seg-dot { 50% { opacity: .25; } }
+
+/* Says the page is a picture, on a site that cannot be framed. Without it a
+   reviewer clicks a link, nothing happens, and the tool looks broken. */
+.static-chip {
+  flex: 0 0 auto; padding: 3px 9px; border-radius: 8px; cursor: help;
+  background: rgba(255,255,255,.1); border: 1px dashed rgba(255,255,255,.34);
+  font-size: 11.5px; letter-spacing: .01em; white-space: nowrap;
+}
+
+/* Initials, or a neutral glyph until the reviewer has said who they are.
+
+   --accent under --on-accent, at 14.7:1. It was --gold under --text, which is
+   3.0:1 — two dark colours on top of each other, so the initials read as a
+   smudge rather than as a name. Same pairing, and the same fix, as `.pin` and
+   `.cmt .num`: --gold is the ring-and-border step of the lime and was never a
+   fill to put dark text on. */
+.avatar {
+  flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--accent); color: var(--on-accent); border: 0;
+  font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer;
+}
+.avatar:hover { filter: brightness(1.08); }
+
+/* `position: relative` so the comment panel can be positioned against this
+   rather than against the window — it overlays the stage, and must stop at the
+   bar rather than running under it. */
+main { flex: 1; display: flex; min-height: 0; position: relative; }
+
+/* ---------------- The stage ----------------
+   The page under review, laid out at the width it was captured at and scaled
+   to fit the window. Scrolling happens here, in our document — never inside
+   the frame — because a pin is stored in page-document coordinates and an
+   inner scroll offset is invisible to us across origins. */
+.stage { flex: 1; overflow: auto; background: var(--sunken); }
+.stage.commenting { cursor: crosshair; }
+
+/* A transform does not change layout size, so the zoomed-out page would still
+   claim its full width and leave the stage scrolling over empty space. The
+   frame carries the *scaled* dimensions and so drives the scrollbars; the
+   canvas inside it keeps the real ones and is scaled down into place. */
+/* Centred in the stage. The page is never magnified past 1:1 — that would blur
+   a screenshot, and re-rendering a frame wider than it was captured at would
+   put every pin in the wrong place — so on a window wider than the capture
+   there is space left over. Centred it reads as a canvas surround; left-aligned
+   it reads as a stray empty panel down one side. A reviewer who wants no space
+   left over picks the Wide width, which is captured at 1920 rather than blown
+   up from 1440; see DEVICES in lib/reviews.js.
+   Auto margins rather than flex centring: when the frame is *wider* than the
+   stage the margins simply collapse and scrolling still reaches its left edge,
+   which centring with flex does not. */
+.frame { position: relative; margin: 0 auto; }
+.canvas { position: absolute; top: 0; left: 0; transform-origin: top left; }
+.canvas iframe, .canvas img { display: block; border: 0; background: #fff; }
+.canvas img { width: 100%; height: auto; }
+
+/* Shown while a width nobody has asked for before is being captured. The wait
+   is a real page load on the server, so it says so rather than showing a blank
+   frame that looks like a failure. */
+.capturing {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; height: 100%; background: var(--panel);
+  color: var(--muted); font-size: 13.5px;
+  /* Wraps because it also carries the "could not be captured" sentence and a
+     way out of it, which is two lines on a narrow stage. */
+  flex-wrap: wrap; padding: 0 24px; text-align: center;
+}
+.capturing .ghost {
+  padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px;
+  background: none; color: var(--text); font: inherit; cursor: pointer;
+}
+.capturing .ghost:hover { border-color: var(--gold); }
+.spinner {
+  width: 16px; height: 16px; flex: 0 0 auto;
+  border: 2px solid var(--line); border-top-color: var(--gold);
+  border-radius: 50%; animation: spin .8s linear infinite;
+}
+
+
+/* ---------------- The sidebar ---------------- */
+/* ---------------- The comment panel ----------------
+   Floated over the stage rather than laid out beside it. As a flex sibling it
+   permanently took 340px off the page under review — which is the whole point
+   of the screen, and which was being given up even on a review with no comments
+   on it yet. Overlaying costs the reviewer nothing: it is opened from the count
+   in the bar, or by clicking a pin, and closed again from either. */
+/* Down the left. The three parts that make a panel read as attached to an edge
+   all have to agree about which edge that is: which side it is pinned to, which
+   of its own borders is the seam against the page, and which way its shadow
+   falls. Change one and it reads as a panel that has come loose. */
+.side {
+  position: absolute; top: 0; left: 0; bottom: 0; width: 340px; max-width: 100%;
+  display: flex; flex-direction: column; min-height: 0; z-index: 6;
+  background: var(--panel); border-right: 1px solid var(--line);
+  box-shadow: 8px 0 24px rgba(0,0,0,.14);
+}
+/* `display: flex` above beats the browser's own `[hidden] { display: none }`,
+   which is a plain attribute selector — so hiding the panel has to be said
+   again here or the hidden attribute does nothing at all. */
+.side[hidden] { display: none; }
+.side header {
+  flex: 0 0 auto; padding: 11px 14px; border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: 8px; font-size: 13px;
+}
+.side header .spacer { flex: 1; }
+.sideclose {
+  flex: 0 0 auto; width: 24px; height: 24px; border-radius: 6px;
+  background: none; border: 1px solid var(--line); color: var(--muted);
+  font: inherit; font-size: 12px; cursor: pointer; line-height: 1;
+}
+.sideclose:hover { border-color: var(--gold); color: var(--text); }
+.side .list { flex: 1; overflow: auto; padding: 10px 12px 24px; }
+.side .empty { color: var(--muted); font-size: 13px; padding: 18px 4px; }
+
+.cmt {
+  border: 1px solid var(--line); border-radius: 9px; padding: 10px 11px;
+  margin-bottom: 9px; background: var(--panel); cursor: pointer;
+}
+.cmt:hover { border-color: var(--gold); }
+.cmt.on { border-color: var(--accent2); box-shadow: var(--focus-ring); }
+.cmt.resolved { background: var(--sunken); }
+.cmt .top { display: flex; align-items: baseline; gap: 7px; font-size: 12px; }
+.cmt .num {
+  flex: 0 0 auto; width: 19px; height: 19px; border-radius: 50%; text-align: center;
+  line-height: 19px; font-size: 11px; font-weight: 700;
+  /* Matches .numchip on the composer and the thread, which already used this
+     pair. Was --gold under --text at 3.0:1 — see the note on .avatar. */
+  background: var(--accent); color: var(--on-accent);
+}
+.cmt.resolved .num { background: var(--ok); color: #fff; }
+.cmt .author { font-weight: 700; }
+.cmt .when { color: var(--muted); margin-left: auto; font-size: 11.5px; }
+/* Which page a comment was left on. A button because it goes there — a comment
+   on the checkout is not much use if you cannot get back to the checkout — but
+   it sits in the same quiet row as the width and the time, so a review of one
+   page (where it never appears) reads exactly as it did before. */
+.cmt .pagelink {
+  margin-left: 0; padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; color: var(--muted); text-decoration: underline;
+  text-decoration-style: dotted; max-width: 46%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cmt .pagelink:hover { color: var(--text); }
+/* The time keeps the right-hand end: whichever of these is present, it is last. */
+.cmt .pagelink + .when { margin-left: auto; }
+.cmt .body { margin: 6px 0 0; font-size: 13px; white-space: pre-wrap; word-break: break-word; }
+.cmt .tag {
+  display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px;
+  font-weight: 600; color: #fff;
+}
+.cmt .acts { display: flex; gap: 7px; margin-top: 8px; }
+.cmt .acts button {
+  font: inherit; font-size: 12px; padding: 4px 9px; cursor: pointer;
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; color: var(--muted);
+}
+.cmt .acts button:hover { border-color: var(--gold); color: var(--text); }
+/* ---------------- Finding one comment among twenty ----------------
+   Search, the status chips, sort, filter and the page groups. All of it sits
+   between the panel header and the scrolling list, and none of it scrolls —
+   the controls you narrow with must not walk off the top of the thing they are
+   narrowing.
+
+   Plain CSS rather than utilities, unlike PinPreview and IdentityDialog on this
+   same page. Those two carry no class name from this file, which is what makes
+   Tailwind safe on them; everything below is inside `.side` and shares its
+   names, and this stylesheet is unlayered — so a utility here would lose to the
+   rule next to it and the reason would not be visible at the call site. */
+.side .tools {
+  flex: 0 0 auto; padding: 10px 12px; border-bottom: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.side .search {
+  display: flex; align-items: center; gap: 7px; padding: 0 9px;
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 8px;
+}
+.side .search .icon { width: 14px; height: 14px; flex: 0 0 auto; color: var(--muted); }
+.side .search input {
+  flex: 1; min-width: 0; padding: 7px 0; font: inherit; font-size: 12.5px;
+  background: none; border: 0; color: var(--text); outline: none;
+}
+.side .toolhead {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--muted);
+}
+/* A button that reads as a link. Used for Show all, Back, and the page a
+   comment was left on — all three are "go somewhere / undo something" rather
+   than actions worth a border. */
+.side .linky {
+  margin-left: auto; padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: 11.5px; font-weight: 600; color: var(--accent2);
+  text-transform: none; letter-spacing: 0;
+}
+.side .linky:hover { text-decoration: underline; }
+
+.side .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.side .chip {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  padding: 5px 8px; font: inherit; font-size: 11.5px; cursor: pointer;
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 7px;
+  color: var(--muted); text-align: left;
+}
+.side .chip:hover { border-color: var(--gold); color: var(--text); }
+.side .chip.on { background: var(--panel); border-color: var(--accent2); color: var(--text); }
+.side .chip .dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; }
+.side .chip .lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side .chip .n { flex: 0 0 auto; font-variant-numeric: tabular-nums; font-weight: 700; }
+
+.side .toolrow { display: flex; gap: 6px; }
+.side .toolbtn {
+  display: flex; align-items: center; gap: 6px; padding: 5px 10px;
+  font: inherit; font-size: 12px; cursor: pointer; color: var(--muted);
+  background: none; border: 1px solid transparent; border-radius: 7px;
+}
+.side .toolbtn .icon { width: 14px; height: 14px; }
+.side .toolbtn:hover { color: var(--text); border-color: var(--line); }
+.side .toolbtn.on { color: var(--text); border-color: var(--accent2); background: var(--panel2); }
+/* A filter is on but its popover is shut, so the button is the only place that
+   can say the list is narrowed. Without this the reviewer sees a short list and
+   no reason for it. */
+.side .toolbtn.set { color: var(--accent2); }
+.side .toolbtn.set::after { content: '•'; font-size: 15px; line-height: 0; }
+
+/* The sort and filter popovers, and the label picker in the detail. In flow
+   rather than absolutely positioned: this column is 340px of nothing much, and
+   a menu that pushes the list down for as long as it is open is easier to read
+   — and impossible to lose behind the panel edge. */
+.side .pop {
+  display: flex; flex-direction: column; gap: 2px; padding: 5px;
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 8px;
+}
+.side .popitem {
+  display: flex; align-items: center; gap: 7px; padding: 6px 8px;
+  font: inherit; font-size: 12.5px; text-align: left; cursor: pointer;
+  background: none; border: 0; border-radius: 6px; color: var(--text);
+}
+.side .popitem:hover { background: var(--panel); }
+.side .popitem.on { color: var(--accent2); font-weight: 700; }
+.side .popitem .dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+.side .pop.fields { gap: 7px; padding: 9px; }
+.side .pop.fields label { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.side .pop.fields label > span { flex: 0 0 62px; color: var(--muted); }
+.side .pop.fields select { flex: 1; min-width: 0; }
+
+/* ---------------- Page groups ----------------
+   A review is a whole site, so twenty comments are rarely about one page. The
+   heading is the path, because that is the only name the page reliably has
+   from here — this server never sees the site's <title>. */
+.side .group { margin-bottom: 4px; }
+.side .grouphead {
+  display: flex; align-items: center; gap: 6px; width: 100%;
+  padding: 6px 2px; margin-bottom: 4px; cursor: pointer;
+  background: none; border: 0; color: var(--muted);
+  font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .05em;
+}
+.side .grouphead:hover { color: var(--text); }
+.side .grouphead .caret { width: 13px; height: 13px; transform: rotate(90deg); transition: transform .12s; }
+.side .grouphead.shut .caret { transform: rotate(0deg); }
+/* Deliberately not uppercased, unlike the other small headings here. A path is
+   case-sensitive on most servers, and `/OTTOMAN-BEDS` is a link that 404s —
+   which is exactly what a reviewer copying it out of this heading would get.
+   Monospace instead, which says "this is a literal" without altering it. */
+.side .grouphead .path {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  text-align: left; letter-spacing: 0; font-size: 11.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.side .grouphead .n { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+
+/* Three lines, then an ellipsis. A card is for recognising a comment, not for
+   reading it — the whole thing is one click away, and a card that grows to
+   fit a paragraph pushes the next four off the screen. */
+.cmt .body.clamp {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
+  line-clamp: 3; overflow: hidden;
+}
+/* The width a comment was left at, in the top row beside the time. `.when`
+   above takes `margin-left: auto`, so this lands hard against the right edge
+   and the icons line up down the column whatever length the names are. */
+.cmt .dev { flex: 0 0 auto; display: inline-flex; color: var(--muted); }
+.cmt .dev .icon { width: 14px; height: 14px; }
+.cmt .foot {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin-top: 7px;
+  font-size: 11px; color: var(--muted);
+}
+.cmt .foot .state { font-weight: 600; }
+.cmt .foot .who { display: inline-flex; align-items: center; gap: 4px; }
+.cmt .foot .icon { width: 12px; height: 12px; }
+
+/* ---------------- The detail ----------------
+   The same column, showing one comment. Back and the 1-of-n stepper replace
+   the count in the header, so there is no second row of chrome. */
+.side .detailhead {
+  flex: 0 0 auto; padding: 8px 12px; border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: 8px; font-size: 12.5px;
+}
+.side .detailhead .spacer { flex: 1; }
+.side .detailhead .linky { display: inline-flex; align-items: center; gap: 3px; margin-left: 0; }
+.side .icon.back { transform: rotate(180deg); }
+.side .step { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11.5px; }
+.side .step button {
+  display: inline-flex; width: 21px; height: 21px; align-items: center; justify-content: center;
+  padding: 0; cursor: pointer; color: var(--muted);
+  background: none; border: 1px solid var(--line); border-radius: 6px;
+}
+.side .step button:hover:not(:disabled) { border-color: var(--gold); color: var(--text); }
+.side .step button:disabled { opacity: .35; cursor: not-allowed; }
+.side .step .icon { width: 13px; height: 13px; }
+
+.side .list.detail { display: flex; flex-direction: column; gap: 11px; }
+.side .list.detail > * { margin: 0; }
+.side .detail .who { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+/* The number and the face as one cluster, the second tucked behind the first.
+   Overlapping rather than spaced because they are one idea — this comment, by
+   this person — and two separate discs read as two unrelated badges. The
+   margin is negative by roughly a third of a disc, which is enough to look
+   deliberate and not so much that either is hard to read. */
+.side .detail .who .faces { flex: 0 0 auto; display: inline-flex; align-items: center; }
+.side .detail .who .num {
+  position: relative; z-index: 1;
+  flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; text-align: center;
+  line-height: 24px; font-size: 11.5px; font-weight: 700;
+  /* A ring in the panel's own colour, so the disc behind it stops cleanly
+     rather than appearing to merge into it. */
+  box-shadow: 0 0 0 2px var(--panel);
+}
+.side .detail .who .faces .face { margin-left: -8px; }
+.side .detail .who .when { margin-left: auto; color: var(--muted); font-size: 11.5px; }
+.side .detail > .body { font-size: 13.5px; white-space: pre-wrap; word-break: break-word; }
+
+/* Two letters on a coloured disc — see people.ts. Used on the thread header,
+   on every reply, and inside the assignee picker, at one size throughout: a
+   face that changes size between places reads as a different kind of thing. */
+.side .face {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; border-radius: 50%;
+  color: #fff; font-size: 9.5px; font-weight: 700; letter-spacing: .02em;
+  box-shadow: 0 0 0 2px var(--panel);
+}
+
+/* Status and assignee. Two columns on purpose: they are one question — where
+   has this got to and with whom — and stacking them made the panel read as a
+   form to fill in. */
+.side .pickers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+/* ---------------- The status / assignee control ----------------
+   A listbox of our own, because the colour beside each option is half of what
+   the option means and a native <option> cannot carry one. Behaviour is in
+   Picker.tsx; this is only how it looks. */
+.side .picker { position: relative; }
+.side .picker .trigger {
+  display: flex; align-items: center; gap: 7px; width: 100%;
+  padding: 6px 8px; font: inherit; font-size: 12.5px; cursor: pointer; text-align: left;
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 7px; color: var(--text);
+}
+.side .picker .trigger:hover:not(:disabled) { border-color: var(--gold); }
+.side .picker .trigger:disabled { opacity: .55; cursor: not-allowed; }
+.side .picker.open .trigger { border-color: var(--accent2); box-shadow: var(--focus-ring); }
+.side .picker .trigger:focus-visible { outline: none; border-color: var(--gold); box-shadow: var(--focus-ring); }
+.side .picker .lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Points down when shut and up when open, which is the one thing a reader
+   checks before clicking a control they have already opened once. */
+.side .picker .caret { width: 13px; height: 13px; flex: 0 0 auto; color: var(--muted); transform: rotate(90deg); }
+.side .picker.open .caret { transform: rotate(-90deg); }
+
+.side .picker .menu {
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 9;
+  display: flex; flex-direction: column; gap: 2px; padding: 5px;
+  max-height: 220px; overflow: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 9px;
+  box-shadow: 0 10px 28px rgba(0,0,0,.22);
+}
+.side .picker .opt {
+  display: flex; align-items: center; gap: 7px; width: 100%;
+  padding: 6px 8px; font: inherit; font-size: 12.5px; text-align: left; cursor: pointer;
+  background: none; border: 0; border-radius: 6px; color: var(--text);
+}
+/* One highlight, moved by both the arrows and the pointer, so the row Enter
+   would choose is never a different row from the one under the cursor. */
+.side .picker .opt.active { background: var(--panel2); }
+.side .picker .opt.on { font-weight: 700; }
+.side .picker .dot { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; }
+.side .picker .face { width: 18px; height: 18px; font-size: 8px; box-shadow: none; }
+/* Nobody chosen — "Unassigned". A hollow ring rather than nothing, at whichever
+   of the two sizes the rest of the list is using, so every label in the menu
+   starts in the same column.
+ *
+ * `.blank`, not `.empty`: `.side .empty` above is the "no comments yet"
+ * placeholder and carries `padding: 18px 4px`. A 9px disc given that padding
+ * cannot shrink back — border-box makes the padding the box — so it rendered
+ * 9x36, a grey oval with nothing in this rule to explain it. */
+.side .picker .dot.blank,
+.side .picker .face.blank {
+  background: none; box-shadow: inset 0 0 0 1.5px var(--line);
+}
+.side .pickers label { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 11px; }
+.side .pickers label > span {
+  display: inline-flex; align-items: center; gap: 4px; color: var(--muted);
+}
+.side .pickers .icon { width: 12px; height: 12px; }
+.side .pickers select { width: 100%; min-width: 0; }
+.side .pickers .flat {
+  padding: 6px 8px; font-size: 12.5px; border: 1px solid var(--line);
+  border-radius: 7px; background: var(--sunken); color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* Where it was left: the crop, then the three facts about it. */
+.side .where {
+  display: flex; gap: 10px; padding: 9px; border-radius: 9px;
+  background: var(--sunken); border: 1px solid var(--line);
+}
+.side .where .facts {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0;
+  font-size: 11.5px; color: var(--muted);
+}
+.side .where .facts > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side .where .linky { margin-left: 0; text-align: left; font-weight: 700; color: var(--text); }
+.side .where .linky:hover { color: var(--accent2); }
+/* A window onto the stored capture at its natural size, slid so the pin lands
+   in the middle. Not a shrunk page: at 84px wide a whole page is a grey smudge,
+   and the point is to recognise the thing being talked about. Clicking opens
+   the whole capture over the page — see PinThumb. */
+.side .pinthumb {
+  position: relative; flex: 0 0 auto; overflow: hidden; padding: 0;
+  border-radius: 6px; border: 1px solid var(--line); background: #fff;
+  cursor: zoom-in;
+}
+.side .pinthumb:hover { border-color: var(--gold); }
+.side .pinthumb:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
+.side .pinthumb img { display: block; }
+.side .pinthumb .spot {
+  position: absolute; top: 50%; left: 50%; width: 11px; height: 11px;
+  margin: -5.5px 0 0 -5.5px; border-radius: 50%;
+  background: var(--accent2); box-shadow: 0 0 0 2px #fff;
+}
+
+.side .labels { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.side .labels .head {
+  display: inline-flex; align-items: center; gap: 5px; margin-right: 2px;
+  font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--muted);
+}
+.side .labels .head .icon { width: 12px; height: 12px; }
+.side .tag.removable { border: 0; cursor: pointer; font: inherit; }
+.side .tag.removable:disabled { cursor: default; opacity: .7; }
+.side .addlabel {
+  display: inline-flex; width: 21px; height: 21px; align-items: center; justify-content: center;
+  padding: 0; cursor: pointer; color: var(--muted);
+  background: none; border: 1px dashed var(--line); border-radius: 6px;
+}
+.side .addlabel:hover { border-color: var(--gold); color: var(--text); }
+.side .addlabel .icon { width: 13px; height: 13px; }
+
+/* Making a new label, inside the picker that lists the existing ones — so the
+   answer to "none of these fit" is in the place the question is asked. */
+.side .popitem.newlabelopen { color: var(--muted); }
+.side .popitem.newlabelopen .icon { width: 13px; height: 13px; }
+.side .popitem.newlabelopen:hover { color: var(--text); }
+/* A rule above it, because this is a different kind of thing from the rows of
+   labels it follows: those pick, this creates. */
+.side .newlabel {
+  display: flex; flex-direction: column; gap: 8px;
+  margin-top: 4px; padding: 8px 6px 4px; border-top: 1px solid var(--line);
+}
+.side .newlabel input {
+  width: 100%; padding: 6px 8px; font: inherit; font-size: 12.5px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 7px; color: var(--text);
+}
+.side .newlabel input:focus { outline: none; border-color: var(--gold); box-shadow: var(--focus-ring); }
+.side .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.side .swatch {
+  width: 20px; height: 20px; padding: 0; border-radius: 50%; cursor: pointer;
+  border: 2px solid transparent; box-shadow: 0 0 0 1px var(--line);
+}
+/* The ring is drawn outside the colour rather than over it, so the chosen
+   swatch still shows the colour it stands for at full strength. */
+.side .swatch.on { border-color: var(--panel2); box-shadow: 0 0 0 2px var(--accent2); }
+.side .newlabel .acts { display: flex; align-items: center; gap: 6px; }
+.side .newlabel .acts .spacer { flex: 1; }
+.side .newlabel .acts button { font-size: 12px; padding: 4px 10px; }
+.side .newlabel .tag { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.side .replybox .acts { display: flex; align-items: center; gap: 7px; margin-top: 7px; }
+.side .replybox .acts .spacer { flex: 1; }
+
+.reply {
+  margin: 8px 0 0 12px; padding: 7px 9px; border-left: 2px solid var(--line);
+  font-size: 12.5px;
+}
+.reply .author { font-weight: 700; }
+.reply .body { margin: 3px 0 0; white-space: pre-wrap; word-break: break-word; }
+/* The sidebar's replies carry a face; the thread popover's do not, so these
+   are scoped to `.side` rather than put on `.reply` itself. The rule down the
+   left goes with them: the row of faces already says where a reply starts,
+   and keeping both made the column read as two nested indents. */
+.side .reply { margin-left: 0; padding-left: 0; border-left: 0; }
+.side .reply .rhead { display: flex; align-items: center; gap: 7px; }
+.side .reply .rhead .when { margin-left: auto; color: var(--muted); font-size: 11.5px; }
+.side .reply .face { width: 20px; height: 20px; font-size: 8.5px; box-shadow: none; }
+/* Indented to clear the face, so a reply lines up under the name it belongs to. */
+.side .reply .body { margin: 4px 0 0 27px; }
+.replybox { margin-top: 8px; }
+.replybox textarea {
+  width: 100%; min-height: 52px; resize: vertical; padding: 7px 9px; font: inherit;
+  font-size: 12.5px; background: var(--panel2); border: 1px solid var(--line);
+  border-radius: 7px; color: var(--text);
+}
+
+/* ---------------- Mentions ----------------
+   The box wraps the textarea rather than replacing it, so every `textarea`
+   rule already written for `.composer`, `.thread` and `.replybox` still
+   reaches it — all three set `width: 100%`, so a plain block wrapper changes
+   nothing about the layout while giving the list something to be positioned
+   against. `display: contents` would not: it cannot be a containing block, so
+   the list would escape to `.side` and open above the whole panel. */
+.mentionbox { position: relative; display: block; }
+/* The list opens *upwards*, out of the top of the box. These composers are
+   placed against the bottom of the stage as often as the top — and the reply
+   box is the last thing in a scrolling panel — so a list hanging below would
+   routinely open off-screen. */
+.mentions {
+  position: absolute; left: 0; right: 0; bottom: calc(100% + 4px); z-index: 8;
+  max-height: 208px; overflow: auto;
+  display: flex; flex-direction: column; gap: 2px; padding: 5px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 9px;
+  box-shadow: 0 -8px 26px rgba(0, 0, 0, .22);
+}
+.mention {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 6px 8px; font: inherit; font-size: 12.5px; text-align: left;
+  background: none; border: 0; border-radius: 6px; color: var(--text); cursor: pointer;
+}
+/* Hover and keyboard share one state: the arrow keys move `.on`, and pointing
+   at a row moves it too, so there is never a second highlight disagreeing with
+   the one Enter will pick. */
+.mention.on { background: var(--panel2); }
+.mention .face {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--accent2); color: #fff; font-size: 10px; font-weight: 700;
+}
+.mention .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mention .kind {
+  flex: 0 0 auto; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 700;
+  background: var(--sunken); color: var(--muted); text-transform: uppercase; letter-spacing: .04em;
+}
+/* A name that was picked from the list, in a posted comment. Only those are
+   lit — see splitMentions — so this never fires on an email address somebody
+   happened to type. */
+.at {
+  color: var(--accent2); font-weight: 700;
+  /* No background pill: a mention sits inside a sentence that already wraps,
+     and a pill that breaks across two lines looks like two mentions. */
+}
+
+.notice {
+  padding: 9px 12px; margin: 0 0 10px; border-radius: 8px; font-size: 12.5px;
+  background: rgba(217,119,6,.09); border: 1px solid rgba(217,119,6,.3); color: var(--warn);
+}
+.full {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  padding: 40px; text-align: center; color: var(--muted);
+}
+/* The stack is centred at the bottom; the toasts are blocks inside it. Each one
+   used to be `position: fixed` at this same point, so a second landed exactly
+   on the first. Nothing in a toast is clickable, so the container never takes
+   pointer events away from the page being reviewed underneath it. */
+/* Clear of the bar, not on top of it. Anchored to the bottom is still right —
+   a toast belongs near the control that caused it — but the bar now occupies
+   that edge, and the mode switch sits dead centre where these used to land. */
+/* `top` and `right` are reset, not merely left unset: theme.css pins the
+   dashboard's stack to the top-right corner from these same two class names, and
+   a box given both a top and a bottom stretches the full height of the window —
+   which would lay this page's toasts out at the top of it. Same for the border:
+   these are solid filled pills, not bordered cards. */
+.toasts {
+  position: fixed; left: 50%; right: auto; top: auto; bottom: 64px;
+  transform: translateX(-50%);
+  z-index: 50; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  pointer-events: none;
+}
+.toast {
+  background: var(--text); color: var(--on-bar); border: 0; padding: 10px 16px;
+  border-radius: 8px; font-size: 13px; max-width: 80vw;
+  box-shadow: 0 6px 20px rgba(0,0,0,.28);
+}
+.toast.err { background: var(--err); }
+
+/* Between roughly 900 and 1180 the bar still fits on one row, but there is no
+   longer room to *reserve* the middle for an absolutely centred switch: the
+   left cluster's buttons cannot shrink below about 470px, the title has already
+   collapsed to nothing, and the switch ends up underneath them.
+   So below this width the switch stops being centred on the window and becomes
+   an ordinary middle flex item, which cannot collide with anything. The caps on
+   the side clusters go with it — they existed only to keep that reserved gap. */
+@media (max-width: 1180px) {
+  .bar .cluster.centre { position: static; transform: none; }
+  .bar .cluster.left, .bar .cluster.right { max-width: none; }
+}
+
+@media (max-width: 880px) {
+  main { flex-direction: column; }
+  /* Full width here: 340px of a 414px screen is the whole thing anyway, and a
+     sliver of page showing down one edge reads as a rendering fault. */
+  .side { width: 100%; border-right: 0; }
+
+  /* Once the bar wraps, the switch cannot stay absolutely centred — it would
+     sit on top of the clusters it was being kept clear of. It becomes a full
+     width row of its own, ordered below them, and the two side clusters give
+     up the width cap that existed only to make room for it. */
+  .bar { flex-wrap: wrap; justify-content: center; gap: 8px 10px; padding: 8px 10px; }
+  .bar .cluster { justify-content: center; }
+  .bar .cluster.left, .bar .cluster.right { max-width: none; }
+  .bar .cluster.centre {
+    position: static; transform: none;
+    order: 3; width: 100%; justify-content: center;
+  }
+  .bar .title { max-width: 42vw; }
+  /* The bar is two rows tall here, so the toasts have to clear more of it. */
+  .toasts { bottom: 104px; }
+}
+
+/* Front end and API out of step. Loud on purpose: the failure it explains looks
+   exactly like a broken feature, and has been mistaken for one. */
+.skew {
+  flex: 0 0 auto; padding: 10px 16px; font-size: 13px;
+  background: rgba(225,29,72,.1); border-bottom: 1px solid rgba(225,29,72,.34);
+  color: var(--err);
+}
+.skew code {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 5px;
+  padding: 1px 5px; font-size: 12.5px; color: var(--text);
+}

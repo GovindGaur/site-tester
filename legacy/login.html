@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sign in — Site Tester</title>
+<link rel="stylesheet" href="/assets/theme.css" />
+<style>
+  body {
+    min-height: 100vh; padding: 24px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .card {
+    width: 100%; max-width: 380px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 14px; padding: 30px 28px;
+  }
+  h1 { margin: 0 0 6px; font-size: 21px; }
+  p.sub { margin: 0 0 24px; color: var(--muted); font-size: 13px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 0 0 6px; text-transform: uppercase; letter-spacing: .04em; }
+  input {
+    width: 100%; padding: 11px 13px; font-size: 15px; margin-bottom: 16px;
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; color: var(--text);
+  }
+  input:focus { outline: none; border-color: var(--gold); box-shadow: var(--focus-ring); }
+  button {
+    width: 100%; padding: 12px; font-size: 15px; font-weight: 600; cursor: pointer;
+    background: var(--accent); color: var(--on-accent); border: none; border-radius: 8px;
+  }
+  button:hover { background: var(--accent2); }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  .err {
+    display: none; background: rgba(184,30,56,.08); border: 1px solid rgba(184,30,56,.32);
+    color: var(--err); padding: 10px 12px; border-radius: 8px; margin-bottom: 16px; font-size: 13px;
+  }
+  .err.on { display: block; }
+  .ok {
+    display: none; background: rgba(46,125,79,.08); border: 1px solid rgba(46,125,79,.32);
+    color: var(--ok); padding: 10px 12px; border-radius: 8px; margin-bottom: 16px; font-size: 13px;
+  }
+  .ok.on { display: block; }
+  textarea {
+    width: 100%; padding: 11px 13px; font: inherit; font-size: 14px; margin-bottom: 16px;
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; color: var(--text);
+    resize: vertical; min-height: 70px;
+  }
+  textarea:focus { outline: none; border-color: var(--gold); box-shadow: var(--focus-ring); }
+  .links { margin-top: 14px; text-align: center; font-size: 13px; }
+  .links a { color: var(--gold-ink); text-decoration: none; }
+  .links a:hover { text-decoration: underline; }
+  button.link {
+    width: auto; padding: 0; background: none; border: none; color: var(--gold-ink);
+    font: inherit; font-size: 13px; cursor: pointer;
+  }
+  button.link:hover { background: none; text-decoration: underline; }
+</style>
+</head>
+<body>
+<form class="card" id="form">
+  <h1>🔍 Site Tester</h1>
+  <p class="sub">Sign in to the backoffice.</p>
+  <div class="err" id="err"></div>
+  <label for="username">Username</label>
+  <input id="username" name="username" autocomplete="username" required autofocus />
+  <label for="password">Password</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" required />
+  <button type="submit" id="submit">Sign in</button>
+  <p class="links"><button type="button" class="link" id="forgotLink">Forgot your password?</button></p>
+</form>
+
+<!-- There is no mail server here, so recovery is a human loop: the request goes
+     to the super admin, who sets a new password and passes it on. -->
+<form class="card" id="forgotForm" style="display:none">
+  <h1>🔑 Forgot password</h1>
+  <p class="sub">Send a request to the super admin. They will set a new password for you and pass it on.</p>
+  <div class="err" id="ferr"></div>
+  <div class="ok" id="fok"></div>
+  <div id="forgotFields">
+    <label for="fusername">Your username</label>
+    <input id="fusername" name="username" autocomplete="username" required />
+    <label for="fmessage">Message (optional)</label>
+    <textarea id="fmessage" placeholder="Anything the super admin should know — how to reach you, for example."></textarea>
+    <button type="submit" id="fsubmit">Send request</button>
+  </div>
+  <p class="links"><button type="button" class="link" id="backLink">← Back to sign in</button></p>
+</form>
+
+<script src="/assets/app.js"></script>
+<script>
+// Both forms report failures the same way: fill the box and reveal it.
+function showError(id, msg) {
+  $(id).textContent = msg;
+  $(id).className = 'err on';
+}
+
+// Nobody has an account yet — send them to first-run setup instead.
+fetch('/api/auth/status')
+  .then((r) => r.json())
+  .then((d) => {
+    if (d.needsSetup) location.replace('/setup.html');
+    else if (d.user) location.replace('/dashboard.html');
+  })
+  .catch(() => {});
+
+$('form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('err').className = 'err';
+  $('submit').disabled = true;
+  $('submit').textContent = 'Signing in…';
+  try {
+    await sendJson('/api/auth/login', {
+      username: $('username').value,
+      password: $('password').value,
+    });
+    location.replace('/dashboard.html');
+  } catch (err) {
+    showError('err', err.message);
+    $('password').value = '';
+    $('password').focus();
+  } finally {
+    $('submit').disabled = false;
+    $('submit').textContent = 'Sign in';
+  }
+});
+
+/* ---------------- Forgot password ---------------- */
+
+function showForgot(on) {
+  $('form').style.display = on ? 'none' : '';
+  $('forgotForm').style.display = on ? '' : 'none';
+  if (on) {
+    // Carry over whatever they already typed — they were most likely trying to
+    // sign in as that account.
+    if (!$('fusername').value) $('fusername').value = $('username').value.trim();
+    $('fusername').focus();
+  }
+}
+
+$('forgotLink').addEventListener('click', () => showForgot(true));
+$('backLink').addEventListener('click', () => showForgot(false));
+
+$('forgotForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('ferr').className = 'err';
+  $('fsubmit').disabled = true;
+  $('fsubmit').textContent = 'Sending…';
+  try {
+    const data = await sendJson('/api/auth/forgot', {
+      username: $('fusername').value,
+      message: $('fmessage').value,
+    });
+    // Hide the fields on success so the request can't be fired off repeatedly.
+    $('fok').textContent = data.message;
+    $('fok').className = 'ok on';
+    $('forgotFields').style.display = 'none';
+  } catch (err) {
+    showError('ferr', err.message);
+  } finally {
+    $('fsubmit').disabled = false;
+    $('fsubmit').textContent = 'Send request';
+  }
+});
+</script>
+</body>
+</html>

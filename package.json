@@ -1,0 +1,31 @@
+{
+  "name": "site-tester",
+  "version": "1.0.0",
+  "description": "Automated full-site testing tool for e-commerce sites (page load, HTTP status, functionality) with a web UI.",
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/start.mjs",
+    "dev": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/start.mjs --dev",
+    "test": "node --disable-warning=ExperimentalWarning --test",
+    "build": "npm --prefix web run build",
+    "check:css": "node --disable-warning=ExperimentalWarning scripts/check-class-collisions.mjs",
+    "install:web": "npm --prefix web install",
+    "start:api": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning server.js",
+    "guide:screenshots": "node --disable-warning=ExperimentalWarning scripts/guide-screenshots.mjs",
+    "check-google": "node --disable-warning=ExperimentalWarning scripts/check-google.js",
+    "users": "node --disable-warning=ExperimentalWarning scripts/reset-password.js",
+    "reset-password": "node --disable-warning=ExperimentalWarning scripts/reset-password.js",
+    "set-emails": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/set-emails.js",
+    "postinstall": "playwright install chromium"
+  },
+  "dependencies": {
+    "axe-core": "^4.13.0",
+    "docx": "^9.7.2",
+    "exceljs": "^4.4.0",
+    "express": "^4.19.2",
+    "nodemailer": "^10.0.10",
+    "pixelmatch": "^7.2.0",
+    "playwright": "^1.48.0",
+    "sharp": "^0.35.3"
+  }
+}

@@ -1,0 +1,35 @@
+/* Carried over from the <style> block in public/setup.html, unchanged. */
+body {
+  min-height: 100vh; padding: 24px;
+  display: flex; align-items: center; justify-content: center;
+}
+.card {
+  width: 100%; max-width: 420px; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 14px; padding: 30px 28px;
+}
+h1 { margin: 0 0 6px; font-size: 21px; }
+/* The heading is the brand lockup — see the same rule and the reasoning in
+   login.css, which this page's card is a twin of. */
+h1.brand { margin: 0 0 20px; font-size: inherit; font-weight: inherit; }
+p.sub { margin: 0 0 22px; color: var(--muted); font-size: 13px; }
+p.sub b { color: var(--text); font-weight: 600; }
+label { display: block; font-size: 12px; color: var(--muted); margin: 0 0 6px; text-transform: uppercase; letter-spacing: .04em; }
+input {
+  width: 100%; padding: 11px 13px; font-size: 15px; margin-bottom: 6px;
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; color: var(--text);
+}
+input:focus { outline: none; border-color: var(--gold); box-shadow: var(--focus-ring); }
+.hint { font-size: 12px; color: var(--muted); margin: 0 0 16px; }
+.strength { height: 4px; border-radius: 3px; background: var(--line); margin: 6px 0 6px; overflow: hidden; }
+.strength i { display: block; height: 100%; width: 0; background: var(--err); transition: width .2s, background .2s; }
+button {
+  width: 100%; padding: 12px; font-size: 15px; font-weight: 600; cursor: pointer;
+  background: var(--accent); color: var(--on-accent); border: none; border-radius: 8px; margin-top: 8px;
+}
+button:hover { background: var(--accent-hover); }
+button:disabled { opacity: .55; cursor: not-allowed; }
+.err {
+  display: none; background: rgba(225,29,72,.08); border: 1px solid rgba(225,29,72,.32);
+  color: var(--err); padding: 10px 12px; border-radius: 8px; margin-bottom: 16px; font-size: 13px;
+}
+.err.on { display: block; }

@@ -1,0 +1,173 @@
+/* What is left of the app frame's stylesheet.
+   Loaded from the root layout, so it is in front of every per-page stylesheet.
+
+   The frame itself — sidebar, drawer, collapsed rail, page header — is no longer
+   here. It is Tailwind utilities on the markup in components/shell/AppShell.tsx,
+   which is where its states already lived: `rail`, `drawerOpen` and `mobile` are
+   React state, and expressing them as `.shell-rail .nav-label { display: none }`
+   meant every one of those states was described twice, in two files, in two
+   languages. The class names (`shell`, `shell-nav`, `shell-fill`) survive as
+   hooks — /compare's stylesheet reasons about them, and they are what makes the
+   frame findable in devtools — but nothing in this file styles them.
+
+   What stays is what is *not* the frame:
+
+     - `.icon`, the base size for every inline SVG in the app. Not a Tailwind
+       utility because it has to apply to icons nobody has annotated, in pages
+       that are not converted.
+     - the shared table and fieldset helpers, which carry measured minimum
+       widths and the sites table's pinned action column. These are load-bearing
+       layout decisions with the reasoning attached, used by panels that are
+       still hand-written CSS.
+
+   Everything is wrapped in `@layer legacy` so a utility on converted markup
+   outranks it without a specificity fight — see the note at the top of
+   tailwind.css. */
+
+@layer legacy {
+
+/* An icon with no size of its own is an <svg> with no intrinsic size, which
+   fills whatever box it lands in — a table cell turned one into a 200px
+   illustration. The base size is 1em, as components/shell/Icons.tsx has always
+   said it was, so an icon beside text matches that text wherever it is used.
+   Anywhere that wants another size passes a `size-*` utility, which wins on
+   layer order. */
+.icon { flex: 0 0 auto; width: 1em; height: 1em; }
+
+/* /compare fills the viewport and scrolls inside its own panes. Below the
+   sidebar's breakpoint that stops being possible — the frame is a normal
+   document there — so the split gets a floor instead of a height. Here rather
+   than in compare.css because the breakpoint belongs to the frame. */
+@media (max-width: 1000px) {
+  .shell-fill .split { min-height: 70dvh; }
+}
+
+/* ---------------- Shared content helpers ---------------- */
+
+/* A wide table inside a card. The sites table has thirteen columns and used to
+   crush them into unreadable slivers below about 1300px; now the card holds its
+   shape and the table scrolls sideways within it. */
+.tablewrap { width: 100%; overflow-x: auto; }
+/* A table full of URLs re-wrapped to six lines a cell is not readable; below
+   this it scrolls instead. */
+.tablewrap > table { min-width: 640px; }
+
+/* The sites table — eleven columns, one of which holds a wrapping group: the six
+   row actions. Starve that column and the group stacks one item per line, which
+   took a 90px row to 220px and cut the table to two sites a screen. So it gets a
+   floor wide enough for two lines instead: 272px fits the actions 3+3, measured.
+
+   It was thirteen columns and two such groups. Checks — five toggle chips — and
+   Trend, an inline sparkline, are both gone: the mode carries the check
+   categories now, and the full charts are a click away on the Trends button.
+   The floor came down with them, 1300px to 1080px. Measured after: the row's
+   natural width is ~1341px against ~1190px beside the sidebar on a 1440 screen,
+   so it still scrolls — about 210px less than it did, not none. */
+.tablewrap-sites > table { min-width: 1080px; }
+.tablewrap-sites .acts { min-width: 272px; }
+
+/* The users table, which had the same shape of problem as the sites table below
+   and has been given a different answer. Four action buttons per row plus a
+   Status column pushed it to ~1050px, so it either scrolled or stacked its
+   buttons three deep. Instead: Status went (the row says DISABLED against the
+   name when it is, and says nothing when it is not, which is the normal case),
+   and Disable and Delete moved into the editor. Two buttons and six columns
+   fit, so this table does not scroll on an ordinary screen at all — hence no
+   pinned column here, unlike the sites table, whose pin would otherwise hold a
+   block over the sign-in history. */
+/* Capped as well as floored, the way the Alerts and Google Sheets panels cap
+   theirs. Six columns of short values stretched across a 1500px card put half a
+   screen of nothing between Access and Created; this is as wide as they have
+   anything to say. */
+.tablewrap-users > table { min-width: 860px; max-width: 1180px; }
+.tablewrap-users .acts { min-width: 150px; }
+/* The default 14px gutters cost 168px across six cells; 10px buys back a column
+   of width that was being spent on nothing. */
+.tablewrap-users th, .tablewrap-users td { padding-left: 10px; padding-right: 10px; }
+
+/* Every column but Access is sized to its contents, so Access takes the slack
+   instead of it being shared out as dead space between them. Six columns of
+   short values on a 1500px card had drifted half a screen apart, which is what
+   made the table read as sparse rather than wide. Access earns the room: it is
+   the column with the most to say, and its chips need somewhere to sit. */
+.tablewrap-users th:nth-child(1), .tablewrap-users td:nth-child(1) { width: 210px; }
+.tablewrap-users th:nth-child(2), .tablewrap-users td:nth-child(2) { width: 148px; }
+/* The two time columns. Neither has a wrapping point, and squeezed between the
+   wider columns either side they were being cut to "10/09/202" and "ne". */
+.tablewrap-users th:nth-child(4), .tablewrap-users td:nth-child(4),
+.tablewrap-users th:nth-child(5), .tablewrap-users td:nth-child(5) {
+  width: 112px; white-space: nowrap;
+}
+.tablewrap-users th:nth-child(6), .tablewrap-users td:nth-child(6) { width: 176px; }
+
+/* Actions are pinned to the right edge, because a column you have to scroll to
+   find is a column people stop using — and this one holds Run. Only on a site
+   row: the expanded Versions/Trends/Tests panels underneath are a single cell
+   spanning all thirteen columns, and pinning that would pin the whole panel.
+   The hover rule is repeated because the sticky cell needs its own opaque
+   background, which would otherwise sit on top of `tr.site:hover > td`.
+
+   `> table >` throughout, and it is load-bearing. Written as descendants, these
+   selectors also matched the run-history table *inside* an expanded row — that
+   table has a thead of its own — so its Report header was pinned to the
+   viewport's right edge, floating over the middle of the row and covering the
+   Excel button beneath it. Reproduced with the history panel open on a 1440px
+   screen; the direct-child steps confine all three rules to the sites table
+   itself. */
+.tablewrap-sites > table > thead th:last-child,
+.tablewrap-sites > table > tbody > tr.site > td:last-child {
+  position: sticky; right: 0; z-index: 1;
+  box-shadow: -9px 0 14px -9px rgba(23, 23, 23, .16);
+}
+.tablewrap-sites > table > thead th:last-child { background: var(--panel2); }
+.tablewrap-sites > table > tbody > tr.site > td:last-child { background: var(--panel); }
+.tablewrap-sites > table > tbody > tr.site:hover > td:last-child { background: var(--panel2); }
+
+/* Four columns of one- or two-character numbers, each paying for a header word
+   wider than anything under it. Trimming their gutters buys back ~50px of the
+   width that pushes this table off a laptop screen. */
+.tablewrap-sites th.num, .tablewrap-sites td.num { padding-left: 9px; padding-right: 9px; }
+
+/* Grouped controls inside a form, with a heading over each group. Used by the
+   add-a-site form and the live tester's run bar, both of which were a single
+   unlabelled row of a dozen controls. */
+.fieldset { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+/* Reached through .fieldset so it outranks the pages' own `label` rules —
+   dashboard.css styles `label.chk` (0,1,1). Both are in this layer, so the
+   specificity note that used to be at the top of this file still applies
+   between them; it is only Tailwind that is settled by the layer order. */
+.fieldset > .fieldset-label {
+  display: block;
+  font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .07em; color: var(--muted); white-space: normal;
+}
+.fieldset > .fieldset-label .fieldset-note {
+  font-weight: 400; text-transform: none; letter-spacing: 0; font-size: 11px;
+}
+.fieldset-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+/* A checkbox and its words as one control. Five of these sit in a row on the
+   add-a-site form, and a bare box gave each a target smaller than its own
+   label with nothing to show where one ended and the next began. */
+.chkline {
+  display: inline-flex; align-items: center; gap: 7px;
+  margin: 0; padding: 9px 12px 9px 10px; white-space: nowrap;
+  font: inherit; font-size: 13.5px; color: var(--text);
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 8px;
+  cursor: pointer;
+}
+.chkline:hover { border-color: var(--gold); }
+.chkline:focus-within { border-color: var(--gold); box-shadow: var(--focus-ring); }
+/* --gold and not --accent. accent-color paints the box itself, and the brand
+   lime is 1.1:1 against the white field behind it — a ticked box would be a
+   white square with a tick floating in it. Every accent-color in the app is
+   --gold for this reason. */
+.chkline input { margin: 0; cursor: pointer; accent-color: var(--gold); }
+/* Ticked is a state you have to be able to read across a row of five without
+   looking at each box in turn. */
+.chkline:has(input:checked) {
+  background: rgba(77, 124, 15, .09);
+  border-color: var(--gold); color: var(--text); font-weight: 600;
+}
+
+} /* @layer legacy */

@@ -1,0 +1,634 @@
+/* The dashboard's own stylesheet, wrapped in `@layer legacy` so a Tailwind
+   utility on converted markup outranks it — see the note at the top of
+   tailwind.css.
+
+   ---------------- What is in here, and what is not ----------------
+
+   This file is the dashboard's *primitives*: the card, the bare `button`, the
+   bare `table`, the form controls, the status pills, the chips. Nine panels draw
+   themselves out of them — Users, Menu & access, Alerts, Google Sheets, the
+   reset queue, both test-case panels, visual feedback, and the password form.
+   Restyling a primitive here is what gives all nine the new look
+   at once, and it is why they were not converted to utilities one by one: the
+   `.panel` rule below is fourteen lines against roughly two hundred class
+   attributes spread over five files, for the same pixels.
+
+   Tailwind owns what is genuinely *new* rather than restyled — the frame
+   (AppShell), the card header's icon tile, the site banner, the tinted delta
+   cells, the badges that carry a dot. Those are compositions with no rule here
+   to inherit from, and writing them as CSS would have meant inventing a class
+   name for each one.
+
+   Every colour is a Tailwind palette value, given as a hex or an rgba of the
+   same hex, so a token here and the equivalent utility on the markup beside it
+   are the same colour rather than two colours that nearly match. The plum and
+   gold rgba() tints this file used to carry are all gone. */
+
+@layer legacy {
+
+  /* 1560px and centred, because past that the sites table's eleven columns
+     stop being a table and become a row of widely separated numbers. */
+  .wrap { max-width: 1560px; margin: 0 auto; padding: 24px 32px 56px; width: 100%; }
+  @media (max-width: 1000px) { .wrap { padding: 18px 20px 48px; } }
+  @media (max-width: 600px) { .wrap { padding: 16px 16px 40px; } }
+
+  /* ---------------- The card ----------------
+     One shape for every panel on the page: white, hairline border, 12px
+     corners, and the one-pixel shadow that lifts it off the slate background
+     without casting an actual shadow across it. */
+  .panel {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    margin-bottom: 24px; box-shadow: 0 1px 2px rgba(23, 23, 23, .05);
+  }
+  /* NOT `overflow: hidden` on the card, which is the obvious way to stop the
+     header band squaring off the corners and is wrong: the Mode control opens
+     an absolutely-positioned menu taller than the space left below it, and a
+     clipping ancestor cut it off mid-item. Caught in a screenshot with the menu
+     open. The band rounds its own two corners instead — 11px, because the
+     card's 12px is measured outside a 1px border. */
+  .panel h2:first-child { border-radius: 11px 11px 0 0; }
+  /* The header band. Tinted rather than white so a card reads as a card at a
+     glance down a page of them, with its title as a label — small, upper case,
+     wide-tracked — rather than as a second heading competing with the page's
+     own. */
+  .panel h2 {
+    margin: 0; padding: 14px 20px; font-size: 12px; text-transform: uppercase;
+    letter-spacing: .06em; color: var(--text); font-weight: 700;
+    border-bottom: 1px solid #f5f5f5; background: #fafafa;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .panel .body { padding: 20px; }
+  /* The controls a card carries in its own heading — refresh and run all. */
+  .panel-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  form.add { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  /* `email` joined the list with the address on an account. Left out, it kept
+     the browser's own box and sat in the add-user row looking like a different
+     kind of control from the two beside it. */
+  input[type=url], input[type=text], input[type=email], input[type=number], select {
+    padding: 9px 12px; font-size: 13px; background: #fafafa;
+    border: 1px solid var(--line); border-radius: 8px; color: var(--text);
+  }
+  /* A field is white when you are in it and tinted when you are not, so the one
+     you are typing into is obvious in a row of six. */
+  input[type=url]:hover, input[type=text]:hover, input[type=email]:hover,
+  input[type=number]:hover, select:hover { background: #fff; }
+  input:focus, select:focus, textarea:focus {
+    outline: none; background: #fff; border-color: var(--gold); box-shadow: var(--focus-ring);
+  }
+  input::placeholder, textarea::placeholder { color: #a3a3a3; }
+  input[type=url] { flex: 1 1 280px; min-width: 200px; }
+  input[type=text].name { flex: 0 1 170px; min-width: 130px; }
+  input[type=number] { width: 88px; }
+  label.chk { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+
+  /* ---------------- Add a site ----------------
+     A grid, not a row: the URL gets the width and the narrow controls line up
+     beside it. The extra checks used to sit under their own heading on a
+     full-width second row; they are inside the Mode control now, because the
+     mode already decides which of them run at all. See RunScope.tsx.
+
+     `form.add.addsite` and not `.addsite`, because `form.add` above is (0,1,1)
+     and would otherwise keep the flex layout this replaces. The three input
+     overrides are here for the same reason — the flex-basis and min-width that
+     shape a flex row would fight the grid's own track sizing. */
+  form.add.addsite {
+    display: grid; align-items: end; gap: 16px;
+    /* Max pages is fixed rather than `auto`: a five-digit number needs about
+       this much and no more, and an auto track next to a 100%-wide input sizes
+       from min-content, which collapsed it to three characters. */
+    grid-template-columns:
+      minmax(200px, 1.5fr) minmax(120px, 1fr) minmax(210px, 1.3fr) 104px minmax(120px, .9fr);
+  }
+  /* Max pages is only offered for a crawling mode, so the track has to go with
+     it — left in place, Schedule would slide into a 104px column meant for a
+     number and be clipped. */
+  form.add.addsite.no-maxpages {
+    grid-template-columns:
+      minmax(200px, 1.5fr) minmax(120px, 1fr) minmax(210px, 1.3fr) minmax(120px, .9fr);
+  }
+  /* Page mode: no Max pages, but a Figma link — five fields, so five tracks.
+     Left on no-maxpages' four, Schedule had nowhere to go and dropped onto a
+     second row on its own.
+
+     The Figma track is as wide as the Site URL's and sits next to it, because
+     the two are the pair this mode is about: one page, one design. A share link
+     is long, so the two widest tracks are deliberately the two at the front. */
+  form.add.addsite.with-figma {
+    grid-template-columns:
+      minmax(200px, 1.4fr) minmax(200px, 1.4fr) minmax(120px, 1fr) minmax(210px, 1.3fr) minmax(120px, .9fr);
+  }
+  form.add.addsite input[type=url],
+  form.add.addsite input[type=text].name,
+  form.add.addsite select { width: 100%; min-width: 0; flex: none; }
+  form.add.addsite input[type=number] { width: 100%; min-width: 0; }
+  /* Its own row, right-aligned, over a hairline: the submit is the end of the
+     form rather than a sixth control in it. */
+  .addsite .as-go {
+    grid-column: 1 / -1; display: flex; justify-content: flex-end;
+    margin-top: 2px; padding-top: 16px; border-top: 1px solid #f5f5f5;
+  }
+  .addsite .as-go button { padding: 10px 20px; }
+  @media (max-width: 1080px) {
+    form.add.addsite,
+    form.add.addsite.no-maxpages,
+    form.add.addsite.with-figma { grid-template-columns: 1fr 1fr; }
+    /* Both full width here: a URL and a Figma share link are the two longest
+       values on the form, and half a narrow row shows neither usefully. They
+       stay stacked one above the other, so they still read as a pair. */
+    .addsite .as-url,
+    .addsite .as-figma { grid-column: 1 / -1; }
+  }
+  @media (max-width: 560px) {
+    form.add.addsite,
+    form.add.addsite.no-maxpages,
+    form.add.addsite.with-figma { grid-template-columns: 1fr; }
+    .addsite .as-go button { width: 100%; }
+  }
+
+  /* ---------------- Add a user ----------------
+     Same treatment as the add-a-site form above, and for the same reason: it was
+     four boxes with placeholders standing in for labels sitting next to two
+     labelled controls, so half the row told you what it was and half did not.
+     A grid rather than a flex row so the columns line up and Access can take the
+     full width it needs for six chips.
+
+     `form.add.adduser` for the specificity reason noted above `form.add.addsite`
+     — `form.add` is (0,1,1) and its flex rules would otherwise survive. */
+  form.add.adduser {
+    display: grid; align-items: end; gap: 16px; margin-bottom: 4px;
+    /* Capped, because these are short values. Left to share the panel's full
+       width the four boxes reached ~390px each on a wide screen — a 40-character
+       username in a field built for a paragraph, which is what made the form
+       read as unfinished rather than roomy. */
+    max-width: 940px;
+    grid-template-columns:
+      minmax(150px, 1.1fr) minmax(150px, 1.1fr) minmax(170px, 1.2fr) minmax(120px, .8fr);
+  }
+  form.add.adduser input, form.add.adduser select { width: 100%; min-width: 0; flex: none; }
+  /* Its own row: six chips do not fit beside four fields, and this is the value
+     on this form worth reading at a glance. */
+  .adduser .au-access { grid-column: 1 / -1; }
+  .adduser .au-go {
+    grid-column: 1 / -1; display: flex;
+    margin-top: 2px; padding-top: 16px; border-top: 1px solid #f5f5f5;
+  }
+  .adduser .au-go button { padding: 10px 20px; }
+  @media (max-width: 900px) {
+    form.add.adduser { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 560px) {
+    form.add.adduser { grid-template-columns: 1fr; }
+    .adduser .au-go button { width: 100%; }
+  }
+
+  /* ---------------- Editing an account ----------------
+     Opens as a row under the account's own, the way a site row expands. Sunken
+     and inset so it reads as belonging to the row above rather than as another
+     row in the list, with its fields named and the buttons off on their own
+     line — before this it was one flat band of controls with Save as the fourth
+     item in the same row as the inputs. */
+  tr.uedit > td { background: var(--sunken); padding: 0; }
+  /* The full width of the row it belongs to, so its right edge lines up with
+     the buttons in the row above rather than stopping short of them. It was
+     capped at 900px while the table was still scrolling and the cap outlived
+     the reason for it — on a wide screen that left a stunted band with an empty
+     third of a row beside it. */
+  .ueditbox { box-sizing: border-box; padding: 14px 16px 16px; }
+  .ueditbox h4 {
+    margin: 0 0 12px; font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .07em; color: var(--muted);
+  }
+  .ueditgrid {
+    display: grid; gap: 16px; align-items: start;
+    grid-template-columns: minmax(200px, 260px) minmax(280px, 1fr);
+  }
+  .ueditgrid input { width: 100%; }
+  .ueditfoot {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line);
+  }
+  /* The two that act on the account rather than on this form, pushed to the far
+     left by the auto margin so Delete is nowhere near Save. */
+  .ueditfoot-danger { display: flex; gap: 8px; margin-right: auto; }
+  @media (max-width: 720px) {
+    .ueditgrid { grid-template-columns: 1fr; }
+  }
+
+  /* The menu those chips add up to, in words. Six unfilled chips said nothing
+     about what they were for or what a click would do; this states the outcome,
+     and it updates as they are clicked. */
+  .chipsum { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); max-width: 620px; }
+  .chipsum b { color: var(--text); font-weight: 600; }
+  .chipsum-warn { color: var(--warn); }
+
+  /* Said next to "Editing <name>", because a chip that has filled in looks like
+     it has already been applied. */
+  .udirty {
+    margin-left: 10px; padding: 2px 8px; border-radius: 9px;
+    background: rgba(217, 119, 6, .12); color: var(--warn);
+    font-size: 10.5px; font-weight: 700; letter-spacing: .04em;
+  }
+
+  /* ---------------- "What to run" menu ----------------
+     One control holding the coverage mode and the extra checks. Everything in
+     it is a checkbox; the coverage group is one-at-a-time, which the group
+     heading says rather than the control silently enforcing it. */
+  .runscope { position: relative; min-width: 0; }
+  .runscope-trigger {
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 9px 12px; font-size: 13px; font-weight: 400; text-align: left;
+    background: #fafafa; color: var(--text);
+    border: 1px solid var(--line); border-radius: 8px;
+  }
+  .runscope-trigger:hover { background: #fff; border-color: #d4d4d4; }
+  .runscope-trigger:focus-visible {
+    outline: none; background: #fff; border-color: var(--gold); box-shadow: var(--focus-ring);
+  }
+  /* The summary can run long — "Functionality Testing" — and must not stretch
+     its grid track or wrap the caret onto a second line. */
+  .runscope-summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* `.runscope-caret` was here, for a ▾ character. The trigger draws the app's
+     own chevron icon now — see the note in RunScope.tsx. */
+  .runscope-menu {
+    position: absolute; z-index: 30; top: calc(100% + 6px); left: 0;
+    min-width: 260px; max-width: min(320px, 86vw); padding: 8px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    box-shadow: 0 14px 34px rgba(23, 23, 23, .16);
+  }
+  /* Near the right-hand edge the menu would otherwise be cut off by the panel. */
+  @media (max-width: 1080px) { .runscope-menu { left: auto; right: 0; } }
+  .runscope-group {
+    margin: 6px 0 4px; padding: 0 8px;
+    font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .07em; color: var(--muted);
+  }
+  .runscope-group:first-child { margin-top: 2px; }
+  /* `align-items: flex-start` and the box's own top padding, not `center`: each
+     item is two lines — the mode and the checks it brings — and centring put the
+     box beside the second line rather than the name. (Briefly `center`, while
+     every mode ran all five checks and the line was a single shared note at the
+     foot of the menu. The three modes differ again, so it is per-item again.) */
+  .runscope-item {
+    display: flex; align-items: flex-start; gap: 9px; margin: 0;
+    padding: 7px 8px; border-radius: 7px; font-size: 13.5px; cursor: pointer;
+  }
+  .runscope-item:hover { background: #fafafa; }
+  .runscope-item:focus-within { background: #fafafa; box-shadow: var(--focus-ring); }
+  .runscope-item input { margin: 3px 0 0; cursor: pointer; flex: none; accent-color: var(--gold); }
+  .runscope-item:has(input:checked) { font-weight: 600; }
+  .runscope-item-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  /* What the mode runs. Normal weight even when the item is selected — it is a
+     description, and bolding it alongside the name gave two things equal
+     emphasis when only the name is the choice. */
+  .runscope-with {
+    font-size: 11px; font-style: normal; font-weight: 400; color: var(--muted); line-height: 1.35;
+  }
+  .runscope-note {
+    margin: 6px 0 2px; padding: 8px 8px 2px;
+    border-top: 1px solid var(--line); font-size: 11.5px; color: var(--muted);
+  }
+
+  /* ---------------- Buttons ----------------
+     The lime fill is the page's one primary action per card — Add site, Run,
+     Save. Everything else is a ghost: white, hairline border, dark text. The
+     shadow on the primary is the same one-pixel lift the cards have, tinted
+     lime so it reads as part of the button rather than as a drop shadow. */
+  button {
+    padding: 9px 16px; font-size: 13px; font-weight: 600; cursor: pointer;
+    background: var(--accent); color: var(--on-accent); border: 1px solid var(--accent);
+    border-radius: 8px; box-shadow: 0 1px 2px rgba(77, 124, 15, .22);
+  }
+  /* --accent-hover and not --accent2: the button keeps its ink through the
+     hover, and --accent2 is the dark ink step, not a fill. */
+  button:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  button:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+  button.ghost {
+    background: #fff; color: #404040; border: 1px solid var(--line);
+    box-shadow: 0 1px 2px rgba(23, 23, 23, .04);
+  }
+  button.ghost:hover { background: #fafafa; border-color: #d4d4d4; color: var(--text); }
+  /* A ghost button that is currently showing something — Reports, Trends and
+     Tests on a site row. Not the solid lime fill: that belongs to ▶ Run, the
+     primary action sitting right beside these, and two solid buttons in one
+     cell read as two primary actions. Lime border, lime text and a tint says
+     "this one is open" without competing.
+
+     The tint is lime-50 and the ink is --accent2, so the lime here is carried
+     by the *text* rather than by the barely-there wash behind it. That matters
+     now the accent is a green: at fill strength this would be a step away from
+     the .pill.pass green below, and a toggle must not look like a verdict.
+
+     `.on` needs the `button` in front of it and its own :hover, or
+     `button.ghost:hover` (0,1,2) outranks a bare `.on` (0,1,0) and the selected
+     state vanishes the moment you point at it. */
+  button.ghost.on {
+    border-color: #bef264; color: var(--accent2);
+    background: #f7fee7; font-weight: 700;
+  }
+  button.ghost.on:hover { background: #ecfccb; border-color: var(--gold); color: var(--accent2); }
+  button.danger {
+    background: #fff; color: var(--err); border: 1px solid #fecdd3;
+    box-shadow: 0 1px 2px rgba(23, 23, 23, .04);
+  }
+  button.danger:hover { background: #fff1f2; border-color: #fda4af; }
+  button.sm { padding: 6px 11px; font-size: 12px; }
+
+  /* A link that has to sit in a row of buttons — Compare on a Design Match site
+     row, which is a navigation and so an anchor rather than a button with an
+     onClick: middle-click and open-in-new-tab are worth keeping.
+
+     It needs its own rule because every rule above is written `button.ghost`
+     rather than `.ghost`, so an anchor carrying the same class names inherits
+     none of them and renders as underlined link text beside four pills.
+     `.sheetlink` further down hit the same wall and answered it the same way.
+     The values are not re-decided here, only repeated: change a ghost button's
+     look above and this has to follow, which is the cost of the `button.`
+     prefix and cheaper than dropping it from five selectors that deliberately
+     do not want to catch anchors.
+
+     inline-flex, not inline-block, because `.acts` is a flex row with the
+     default `align-items: stretch`: the anchor is stretched to the tallest
+     item's height and its text would sit at the top of that box. A button
+     centres its own label; an anchor has to be told to. */
+  a.ghost {
+    display: inline-flex; align-items: center; text-decoration: none;
+    padding: 9px 16px; font-size: 13px; font-weight: 600; cursor: pointer;
+    background: #fff; color: #404040; border: 1px solid var(--line);
+    border-radius: 8px; box-shadow: 0 1px 2px rgba(23, 23, 23, .04);
+  }
+  a.ghost:hover { background: #fafafa; border-color: #d4d4d4; color: var(--text); }
+  a.ghost.sm { padding: 6px 11px; font-size: 12px; }
+
+  /* ---------------- Tables ---------------- */
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid #f5f5f5; vertical-align: middle; }
+  /* The header row is a band of labels, not a row of data: tinted, 11px, upper
+     case and wide-tracked, so the eye starts at the first row of content. */
+  th {
+    color: var(--muted); font-weight: 600; font-size: 11px;
+    text-transform: uppercase; letter-spacing: .06em;
+    background: #fafafa; border-bottom: 1px solid var(--line);
+  }
+  tr.site:hover > td { background: #fafafa; }
+  td.num { font-variant-numeric: tabular-nums; }
+  .sname { font-weight: 600; color: #171717; }
+  /* 190px, down from 230px. The row gained a 28px avatar and a 10px gutter in
+     front of the name, and this table is already wider than a laptop screen —
+     measured at 1443px against 1086px of card on a 1440px window — so the
+     column that grew pays for it out of a URL that was being truncated at
+     either width. */
+  .surl {
+    color: var(--muted); font-size: 12px; font-family: var(--font-mono);
+    max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .surl a { color: var(--muted); text-decoration: none; }
+  .surl a:hover { color: var(--accent2); }
+
+  /* ---------------- Status ----------------
+     A verdict, and the one thing on a row people look for. Fill, border and
+     text in one family each, which is what makes them read as badges rather
+     than as coloured words. */
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 9px; border: 1px solid transparent; border-radius: 6px;
+    font-size: 11px; font-weight: 700; white-space: nowrap;
+    text-transform: uppercase; letter-spacing: .03em;
+  }
+  .pill.pass { background: #ecfdf5; border-color: #a7f3d0; color: var(--ok); }
+  .pill.issues { background: #fff1f2; border-color: #fecdd3; color: var(--err); }
+  .pill.error { background: #fffbeb; border-color: #fde68a; color: var(--warn); }
+  /* A running badge must not reuse the pass colour — it would read as a verdict
+     the run hasn't reached yet. That used to be satisfied by making it violet;
+     on a lime palette it is not, because every tint of the accent is now a
+     green, and a pale one beside .pill.pass above is the exact confusion this
+     rule exists to prevent.
+
+     So this one is the brand's other half: solid ink, the only filled pill in
+     the set. It cannot be read as pass (green), issues (rose), error (amber) or
+     never/paused (pale grey), and the pulse is still what says "in progress" —
+     the fill only makes sure the pulse is noticed. */
+  .pill.running {
+    background: var(--bar); border-color: var(--bar); color: var(--on-bar);
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse { 50% { opacity: .55; } }
+  .pill.never { background: #fafafa; border-color: var(--line); color: var(--skip); }
+  .pill.paused { background: #fafafa; border-color: var(--line); color: var(--skip); }
+
+  .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+
+  /* Compact on/off chips. These were the per-site check toggles in the sites
+     table; the mode carries those now, and the Alerts panel's yes/no pairs are
+     what is left using them. */
+  .chips { display: flex; gap: 4px; flex-wrap: wrap; }
+  .chip {
+    padding: 3px 8px; font-size: 11px; font-weight: 600; border-radius: 6px;
+    background: #fff; border: 1px solid var(--line); color: var(--skip);
+    box-shadow: none;
+  }
+  .chip:hover { border-color: #d4d4d4; background: #fafafa; }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+  /* Masks a value without it being a real password field — see adminPwInput(). */
+  .maskedpw { -webkit-text-security: disc; }
+
+  /* The reset-request and open-comment counts moved to the sidebar with the
+     menu that carried them; they are drawn by AppShell now. */
+  .muted { color: var(--muted); }
+  .empty { padding: 42px 16px; color: var(--muted); text-align: center; }
+  /* An empty table should say what to do next, not just that it is empty. */
+  .empty b { display: block; color: var(--text); font-size: 14px; margin-bottom: 4px; }
+  .empty div { max-width: 46ch; margin: 0 auto; font-size: 12.5px; line-height: 1.55; }
+
+  .runbar { display: none; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .runbar.on { display: flex; }
+  /* --gold, not --accent: the lit arc is 1px of colour on a --line ring, and the
+     brand lime against #e5e5e5 is 1.06:1 — a spinner that appears not to spin. */
+  .spin { width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--gold); border-radius: 50%; animation: spin .8s linear infinite; flex: 0 0 auto; }
+  .runlog {
+    margin-top: 12px; max-height: 150px; overflow: auto; background: #171717;
+    border: 1px solid #262626; border-radius: 8px; padding: 10px 13px;
+    font: 11.5px/1.6 var(--font-mono); color: #d4d4d4;
+  }
+  .runlog div { white-space: pre-wrap; word-break: break-all; }
+  /* On the dark log the -400 steps are the readable ones; the -700 text tokens
+     the rest of the page uses would disappear into it. */
+  .runlog .ok { color: #34d399; } .runlog .error { color: #fb7185; }
+  .runlog .warn { color: #fbbf24; } .runlog .info { color: #a3a3a3; }
+  .qchip {
+    background: #fafafa; border: 1px solid var(--line); border-radius: 20px;
+    padding: 4px 12px; font-size: 12px; color: var(--muted);
+  }
+
+  tr.hist > td { background: var(--sunken); padding: 0; }
+  .histwrap { padding: 14px 18px 18px; }
+  .histwrap table { font-size: 12.5px; }
+  .histwrap th, .histwrap td { padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  /* The toast stack moved to theme.css when <ToastProvider> stopped being the
+     dashboard's own and became the compare page's too. The review page still
+     draws its own, bottom-centred, and overrides it there. */
+  .sched { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+  .sched select, .sched input { padding: 5px 8px; font-size: 12px; border-radius: 6px; }
+  .sched select.freq { min-width: 84px; }
+  /* Max pages, edited in place. The spinner arrows would cost more width than
+     the number itself, so they're hidden — type the value or use the tooltip. */
+  .sched input.pages { width: 52px; padding: 5px 4px; text-align: center; }
+  .sched input.pages::-webkit-outer-spin-button,
+  .sched input.pages::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .sched input.pages { -moz-appearance: textfield; appearance: textfield; }
+  /* The Figma link for a page-mode row. Wider than Max pages because a share
+     link is long and unreadable truncated to a few characters, but capped so it
+     cannot push the Mode column over the ones beside it — the full value is in
+     the field itself, and the title attribute says what it is for. */
+  .sched input.figma-url {
+    width: 100%; max-width: 230px; min-width: 0;
+    padding: 5px 7px; font-size: 11.5px;
+  }
+
+  /* A version string is machine output, so it is set in the mono face and
+     boxed like one — the same chip the run history uses for the version a
+     report belongs to. Neutral rather than the accent: a version number is a
+     label, not a state, and it appears on rows that already carry a coloured
+     status pill of their own. */
+  .ver {
+    font: 600 12px/1 var(--font-mono);
+    background: #f5f5f5; border: 1px solid #e5e5e5;
+    color: #404040;
+    padding: 4px 8px; border-radius: 6px; white-space: nowrap;
+  }
+  /* `is-fixed` and `is-added`, not `fixed` and `added`.
+     A single-word state class is a Tailwind utility name waiting to happen, and
+     `fixed` already was one: `.fixed { position: fixed }` sits in the utilities
+     layer, which outranks this file, so every ✓ count and every "issues fixed"
+     figure was being taken out of the document flow and pinned to the viewport.
+     It looked like a table with two values in the wrong cells.
+     The `is-` prefix cannot collide — Tailwind generates no `is-*`. Re-run
+     `npm run check:css` after renaming anything in here; that script is what
+     found this one, and it prints every such collision in the build. */
+  .delta { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .delta.is-fixed { color: var(--ok); }
+  .delta.is-added { color: var(--err); }
+  .delta.zero { color: #a3a3a3; font-weight: 400; }
+
+  .changes { margin-top: 12px; }
+  .changes h4 {
+    margin: 12px 0 6px; font-size: 11px; text-transform: uppercase;
+    letter-spacing: .06em; color: var(--muted); font-weight: 700;
+  }
+  /* `h4.fixed` and `h4.added` used to follow, from when this panel listed its
+     issues under two coloured headings. It shows tabs and `.istate` badges now
+     and no h4 in it carries either class, so the rules are gone rather than
+     renamed alongside `.delta` above. */
+  .changes ul { margin: 0; padding-left: 18px; }
+  .changes li { padding: 3px 0; font-size: 12.5px; word-break: break-word; }
+  .changes .itype { font-weight: 600; }
+
+  /* Issue category tabs */
+  .itabs {
+    display: flex; gap: 6px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--line); padding-bottom: 10px; margin-bottom: 12px;
+  }
+  .itab {
+    background: #fff; border: 1px solid var(--line); color: #404040;
+    padding: 6px 12px; font-size: 12.5px; font-weight: 600; border-radius: 8px;
+    display: flex; align-items: center; gap: 7px; box-shadow: none;
+  }
+  .itab:hover { background: #fafafa; border-color: #d4d4d4; }
+  .itab.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .icount {
+    background: #f5f5f5; border-radius: 20px;
+    padding: 1px 7px; font-size: 11px; font-variant-numeric: tabular-nums;
+  }
+  .itab.on .icount { background: rgba(255,255,255,.22); }
+
+  .ilist { margin: 0; padding: 0; list-style: none; }
+  .ilist li { padding: 8px 0; font-size: 12.5px; border-bottom: 1px solid #f5f5f5; }
+  .ilist li:last-child { border-bottom: 0; }
+  .istate {
+    display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .04em;
+    padding: 2px 7px; border-radius: 6px; margin-right: 8px; vertical-align: 1px;
+    text-transform: uppercase;
+  }
+  .istate.inew { background: #fff1f2; color: var(--err); }
+  .istate.iopen { background: #fffbeb; color: var(--warn); }
+  .istate.ifixed { background: #ecfdf5; color: var(--ok); }
+
+  .sheetlink {
+    display: inline-block; font-size: 12px; font-weight: 600; text-decoration: none;
+    color: var(--ok); background: #ecfdf5;
+    border: 1px solid #a7f3d0; border-radius: 8px; padding: 5px 10px;
+  }
+  .sheetlink:hover { background: #d1fae5; }
+  .changes .iurl { color: var(--muted); font-size: 11.5px; word-break: break-all; }
+
+  .tcform { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; }
+  .tcform input[type=text], .tcform textarea, .tcform select, .tcform input[type=url] {
+    padding: 8px 11px; font-size: 13px; background: #fafafa;
+    border: 1px solid var(--line); border-radius: 7px; color: var(--text);
+  }
+  .tcform textarea { min-height: 38px; resize: vertical; font-family: inherit; }
+  /* `tcgrow` for the same reason `.delta.is-fixed` is not `.delta.fixed`:
+     Tailwind's `.grow` is `flex-grow: 1`, and it happened to agree with the
+     shorthand below — so this one was not visibly broken, only one edit away
+     from it. */
+  .tcform .tcgrow { flex: 1 1 200px; min-width: 150px; }
+  .tcform .full { flex: 1 1 100%; }
+  .tcrow { display: flex; gap: 8px; flex-wrap: wrap; width: 100%; align-items: center; }
+  .kindtabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  .kindtabs button {
+    background: #fff; border: 1px solid var(--line); color: var(--muted);
+    padding: 7px 15px; font-size: 13px; border-radius: 8px; box-shadow: none;
+  }
+  .kindtabs button:hover { background: #fafafa; border-color: #d4d4d4; color: #404040; }
+  .kindtabs button.on { border-color: #bef264; color: var(--accent2); background: #f7fee7; }
+  .tctype {
+    font-size: 11px; padding: 3px 8px; border-radius: 6px; font-weight: 700;
+    white-space: nowrap; text-transform: uppercase; letter-spacing: .03em;
+  }
+  /* auto vs manual is who wrote the test, not how it did — so `auto` is the
+     neutral default and only `manual` carries a colour. Both sit in a row that
+     already has a pass/fail pill on it. */
+  .tctype.auto { background: #f5f5f5; border: 1px solid #e5e5e5; color: #404040; }
+  .tctype.manual { background: #fffbeb; border: 1px solid #fde68a; color: var(--warn); }
+
+  /* A neutral tag for naming a thing inside a table cell — the areas an account
+     has been given. Not `.tctype`: that one carries no colour of its own and
+     needs a modifier, so on its own it renders as bare bold text rather than a
+     tag. `.off` is a grant that is real but currently doing nothing, because
+     the area behind it is switched off install-wide. */
+  .tag {
+    display: inline-block; white-space: nowrap;
+    font-size: 11.5px; padding: 3px 8px; border-radius: 6px; font-weight: 600;
+    background: #fafafa; border: 1px solid var(--line); color: #404040;
+  }
+  .tag.off { opacity: .6; text-decoration: line-through; }
+  .rule { font-size: 12.5px; }
+  .rule code {
+    background: #fafafa; border: 1px solid var(--line);
+    padding: 1px 6px; border-radius: 5px; font-size: 12px; font-family: var(--font-mono);
+  }
+  .chkitem { border-bottom: 1px solid #f5f5f5; padding: 12px 0; }
+  .chkitem:last-child { border-bottom: 0; }
+  .chkhead { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .chkbtns { display: flex; gap: 5px; }
+  .chkbtns button {
+    padding: 5px 12px; font-size: 12px; border-radius: 6px; box-shadow: none;
+    background: #fff; border: 1px solid var(--line); color: var(--muted);
+  }
+  .chkbtns button:hover { background: #fafafa; border-color: #d4d4d4; }
+  .chkbtns button.on.pass { border-color: #a7f3d0; color: var(--ok); background: #ecfdf5; }
+  .chkbtns button.on.fail { border-color: #fecdd3; color: var(--err); background: #fff1f2; }
+  .chkbtns button.on.skip { border-color: var(--line); color: #404040; background: #f5f5f5; }
+  .chkmeta { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+  /* Steps are written one per line — without this they collapse into a single
+     run-on sentence that nobody can follow while working through them. */
+  .chkmeta.steps { white-space: pre-wrap; line-height: 1.65; font-size: 12.5px; color: var(--text); }
+  .chkmeta.expected { white-space: pre-wrap; line-height: 1.6; }
+  .chknote {
+    width: 100%; margin-top: 7px; padding: 8px 11px; font-size: 12.5px; font-family: inherit;
+    background: #fafafa; border: 1px solid var(--line); border-radius: 7px; color: var(--text);
+  }
+
+} /* @layer legacy */

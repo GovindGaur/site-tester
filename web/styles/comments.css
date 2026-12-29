@@ -1,0 +1,210 @@
+/* Pins, the composer and the thread popover — the comment layer.
+ *
+ * Lifted out of review.css so the Compare pane can use the same components as
+ * the review page rather than a lookalike. Everything here was written for
+ * /review and is unchanged; what made it shareable is that a comment card is
+ * the same object wherever it is dropped — the page underneath is the only
+ * thing that differs, and the page underneath is not styled here.
+ *
+ * Both pages that import this lay the pin layer out the same way, and they have
+ * to: positions are in *rendered* pixels, so the layer is a sibling of the
+ * scaled page rather than inside it. A marker is then 26px at every zoom, which
+ * is the whole reason for the arrangement — see .pins below and the geometry
+ * note at the top of ReviewPage.tsx.
+ *
+ * Unlayered, like the sheets it came from, so it outranks Tailwind utilities on
+ * both pages. That is what the `:not(.attachx)` carve-outs at the bottom are
+ * about, and why a component cannot opt out from its own class list.
+ */
+/* Pins sit in a layer of their own, unscaled, so a marker is the same size
+   however far the page is zoomed out. Positions are computed from the scale
+   rather than inherited from it. */
+.pins { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+
+/* Browse mode lets a click reach the page underneath — but the markers must
+   stay live, or a reviewer can see a comment on the page and be unable to open
+   it. Only the empty space between them passes clicks through. */
+.pins.browsing { pointer-events: none; }
+.pins.browsing .pin,
+.pins.browsing .thread,
+.pins.browsing .composer { pointer-events: auto; }
+.pin {
+  position: absolute; width: 26px; height: 26px; margin: -26px 0 0 -13px;
+  border-radius: 50% 50% 50% 2px; transform: rotate(-45deg);
+  /* The brand lime under ink, at 14.7:1. Two things decide this, and the
+     second is why it is not the near-black it briefly was:
+
+     Contrast — it was --gold under --text, which measured 2.1:1. A number on
+     a marker the size of a fingertip needs the contrast more than anything
+     else on this page and had the least of it.
+
+     Standing out — a pin is drawn over somebody else's website, so it competes
+     with whatever that site is already made of. Near-black lost: sites are full
+     of dark text, dark headers and dark buttons, and a black marker reads as
+     part of the page rather than as something laid on top of it. Almost nothing
+     on a real page is this lime, which is exactly what makes it findable. */
+  background: var(--accent); color: var(--on-accent); border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgba(0,0,0,.3); cursor: pointer; padding: 0;
+  font: inherit; font-size: 12px; font-weight: 700;
+}
+.pin span { display: block; transform: rotate(45deg); line-height: 22px; }
+/* Above its neighbours while it is the one being pointed at. */
+.pin:hover, .pin:focus-visible { z-index: 6; }
+.pin.resolved { background: var(--ok); color: #fff; }
+.pin.on { outline: 3px solid var(--accent2); outline-offset: 2px; z-index: 3; }
+.pin.stale { background: var(--err); color: #fff; }
+/* The pin about to be saved. Shown at the spot that was clicked so the composer
+   can sit clear of it without the reviewer losing track of where their comment
+   is going to land.
+
+   Ink, where a saved pin is lime — the four states have to stay four colours,
+   and this is the one that can afford to be the quiet one: it appears directly
+   under the composer you are already typing into, and it arrives with the
+   pindrop animation below. Unlit also happens to read correctly, because this
+   is the pin that is not saved yet. */
+.pin.pending {
+  background: var(--bar); color: var(--on-bar); z-index: 4;
+  cursor: default; animation: pindrop .18s ease-out;
+}
+@keyframes pindrop { from { transform: rotate(-45deg) scale(.4); opacity: 0; } }
+
+/* The composer, placed next to that pin — flipped and clamped by
+   placeComposer() so it never leaves the visible part of the stage. */
+/* The composer and the thread popover are the same object in two states — one
+   for a comment being written, one for a comment being read — so they share a
+   shell, and placeCard() places them with the same rules. */
+.composer, .thread {
+  position: absolute; z-index: 5; width: 304px; max-width: calc(100% - 16px);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 14px 38px rgba(0,0,0,.26); overflow: hidden;
+}
+.thread { z-index: 6; }
+.thread .chead { justify-content: flex-start; }
+.thread .chead .who { font-weight: 700; }
+.thread .chead .when { color: var(--muted); font-weight: 400; font-size: 11.5px; }
+.thread .numchip.done { background: var(--ok); color: #fff; }
+.threadclose {
+  margin-left: auto; flex: 0 0 auto; width: 22px; height: 22px; border-radius: 6px;
+  background: none; border: 1px solid var(--line); color: var(--muted);
+  font: inherit; font-size: 11px; line-height: 1; cursor: pointer;
+}
+.threadclose:hover { border-color: var(--gold); color: var(--text); }
+.thread .cbody { max-height: 46vh; overflow: auto; }
+.thread .body { margin: 6px 0 0; font-size: 13px; white-space: pre-wrap; word-break: break-word; }
+.thread .tag {
+  display: inline-block; padding: 1px 7px; border-radius: 999px;
+  font-size: 11px; font-weight: 600; color: #fff;
+}
+.thread .resolved-by { margin-top: 6px; font-size: 11.5px; color: var(--ok); }
+.thread .reply {
+  margin: 8px 0 0; padding: 6px 0 0 9px; border-left: 2px solid var(--line); font-size: 12.5px;
+}
+.thread .reply .author { font-weight: 700; }
+.thread .reply .when { color: var(--muted); font-size: 11.5px; }
+.thread .reply .body { margin: 2px 0 0; font-size: 12.5px; }
+.thread .replybox { margin-top: 9px; }
+.thread .replybox textarea {
+  display: block; width: 100%; min-height: 60px; resize: vertical; padding: 8px 9px;
+  font: inherit; font-size: 12.5px; background: var(--panel2);
+  border: 1px solid var(--line); border-radius: 7px; color: var(--text);
+}
+.thread .replybox textarea:focus {
+  outline: none; border-color: var(--gold); box-shadow: var(--focus-ring);
+}
+
+.composer .chead, .thread .chead {
+  display: flex; align-items: center; gap: 8px; padding: 9px 12px;
+  background: var(--panel2); border-bottom: 1px solid var(--line);
+  font-size: 12px; font-weight: 700;
+}
+.composer .numchip, .thread .numchip {
+  flex: 0 0 auto; width: 21px; height: 21px; border-radius: 50%;
+  background: var(--accent); color: var(--on-accent);
+  font-size: 11px; font-weight: 700; line-height: 21px; text-align: center;
+}
+.composer .cbody, .thread .cbody { padding: 12px; }
+.composer textarea {
+  display: block; width: 100%; min-height: 82px; resize: vertical; padding: 9px 10px;
+  font: inherit; font-size: 13px; background: var(--panel2);
+  border: 1px solid var(--line); border-radius: 7px; color: var(--text);
+}
+.composer textarea:focus, .composer select:focus {
+  outline: none; border-color: var(--gold); box-shadow: var(--focus-ring);
+}
+.composer .row, .thread .row { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.composer .row.actions, .thread .row.actions { justify-content: flex-end; }
+.composer .row select { flex: 1; }
+.composer .chint { flex: 1; font-size: 11.5px; color: var(--muted); }
+.composer select, .side select {
+  font: inherit; font-size: 12.5px; padding: 5px 8px; background: var(--panel2);
+  border: 1px solid var(--line); border-radius: 7px; color: var(--text);
+}
+/* Every button in these two boxes is a primary action — except the two that are
+   not, and both opt out by name. `.threadclose` is the ✕ on a thread; `.attachx`
+   is the ✕ on an attached image's preview (see components/review/Attachments.tsx).
+   Carving them out here rather than styling around it there is deliberate: this
+   stylesheet is unlayered, so it outranks every Tailwind utility on the page,
+   and a component cannot opt out of it from its own class list. */
+.composer button:not(.attachx),
+.thread button:not(.threadclose):not(.attachx),
+.side button.primary {
+  font: inherit; font-size: 13px; font-weight: 600; padding: 7px 13px; cursor: pointer;
+  background: var(--accent); color: var(--on-accent); border: 0; border-radius: 7px;
+}
+.composer button.ghost, .thread button.ghost, .side button.ghost {
+  background: none; color: var(--muted); border: 1px solid var(--line);
+}
+.composer button:not(.attachx):disabled,
+.thread button:not(.attachx):disabled { opacity: .5; cursor: not-allowed; }
+
+/* The Browse ⟷ Comment switch. Both words stay legible and the active one is
+   emphasised, so the state is never carried by the knob position alone. */
+.modesw {
+  display: inline-flex; align-items: center; gap: 9px;
+  background: none; border: 0; padding: 4px 6px; cursor: pointer;
+  color: inherit; font: inherit; font-size: 12.5px; border-radius: 999px;
+
+  /* The three colours this takes from the surface under it. The defaults are
+     the review page's dark bar, where this switch has always lived; the Compare
+     pane's header is a light strip and sets its own — see compare.css. Only the
+     palette is per surface. The sizes, the words and the throw are not, because
+     somebody who knows one of these switches knows the other. */
+  --sw-on: var(--on-bar);
+  --sw-ink: var(--bar);
+  --sw-track: rgb(255 255 255 / .26);
+}
+/* Which side is on, said twice over: the live word is carried in a light pill
+   as well as being brighter and heavier. Weight alone was too quiet to answer
+   "am I commenting or browsing?" at a glance — and on a theme whose accent and
+   highlight are shades of one colour, the track alone said nothing either. */
+.modesw .lbl {
+  opacity: .62; white-space: nowrap; padding: 2px 8px; border-radius: 999px;
+  transition: background .16s ease, color .16s ease, opacity .16s ease;
+}
+.modesw .lbl:first-child {
+  opacity: 1; font-weight: 600; background: var(--sw-on); color: var(--sw-ink);
+}
+.modesw.commenting .lbl:first-child { opacity: .62; font-weight: 400; background: none; color: inherit; }
+.modesw.commenting .lbl:last-child {
+  opacity: 1; font-weight: 600; background: var(--sw-on); color: var(--sw-ink);
+}
+.modesw .track {
+  position: relative; width: 40px; height: 21px; border-radius: 999px;
+  background: var(--sw-track); transition: background .16s ease;
+}
+/* Full white when commenting, so the switch reads as thrown even where the
+   theme's highlight colour is a neighbour of the bar's own. The knob takes the
+   bar's colour to stay visible against it. */
+.modesw.commenting .track { background: var(--sw-on); }
+.modesw .knob {
+  position: absolute; top: 3px; left: 3px; width: 15px; height: 15px;
+  border-radius: 50%; background: #fff; transition: transform .16s ease;
+}
+.modesw.commenting .knob { transform: translateX(19px); background: var(--sw-ink); }
+.modesw:disabled { opacity: .45; cursor: not-allowed; }
+/* Its own, because the two pages that draw it style their other controls
+   differently and this one belongs to neither of them. */
+.modesw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .modesw .track, .modesw .knob { transition: none; }
+}

@@ -1,0 +1,25 @@
+# Built inside the image for Linux. A copy from this machine would overwrite
+# the Linux binaries (sharp, Next's SWC) with whatever platform built it.
+node_modules/
+web/node_modules/
+web/.next/
+web/.next-guide/
+web/out/
+*.tsbuildinfo
+
+# Data and credentials. The image must never carry a database or a token —
+# on Railway they live on the volume, and a backup baked into an image is a
+# copy nobody remembers to delete.
+data.db
+data.db-*
+data.db.*
+*.db
+figma-token.txt
+clickup-token.txt
+google-key.json
+service-account.json
+.env
+.env.*
+*.xlsx
+
+.git/

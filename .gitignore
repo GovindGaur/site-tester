@@ -1,0 +1,34 @@
+node_modules/
+data.db
+data.db-wal
+data.db-shm
+# Copies of the database — a backup taken before a risky change, say. They hold
+# the users table, password hashes included, so they are as private as data.db.
+data.db.*
+google-key.json
+
+# The Figma token, when it is set from the app rather than the environment.
+figma-token.txt
+
+# The ClickUp token, same arrangement. Worth more than the Figma one if it leaks:
+# a personal token reaches every workspace its owner belongs to, and never
+# expires.
+clickup-token.txt
+*.xlsx
+
+# Your own settings, which hold the webhook URL and whatever else is specific to
+# this install. `.env.example` is the template and stays committed.
+.env
+.env.local
+
+# Next.js frontend (web/). The built pages in public/ stay committed, so a fresh
+# clone can `npm start` without a build step — as it could before the migration.
+web/node_modules/
+web/.next/
+# The separate build folder `npm run guide:screenshots` runs its own server from.
+web/.next-guide/
+web/out/
+*.tsbuildinfo
+
+# Claude Code project files (CLAUDE.md, settings, skills). Kept local, not shared.
+.claude/

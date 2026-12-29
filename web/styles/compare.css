@@ -1,0 +1,270 @@
+/* Carried over from the <style> block in public/compare.html. The page's own
+   header is gone — AppShell draws it, and the flex column that used to be on
+   <body> is now .shell-fill .shell-main in shell.css, so the split still gets
+   the viewport's leftover height. */
+html, body { height: 100%; }
+
+/* The control bar. Was one flex row of placeholders; now a grid with a label
+   over each control. Down to two controls and the button: the Capture select
+   moved into the pane header, Width is read from the Figma frame rather than
+   chosen, and the Figma token is set under Administration → Settings — so the
+   two long URLs have the row to themselves, with the token's state on the line
+   underneath. */
+.bar {
+  display: grid; align-items: end; gap: 12px 14px;
+  grid-template-columns: minmax(220px, 1.4fr) minmax(220px, 1.4fr) auto;
+  padding: 14px 22px; background: var(--panel); border-bottom: 1px solid var(--line);
+  flex: 0 0 auto;
+}
+.bar input[type=url], .bar input[type=password] {
+  width: 100%; min-width: 0; padding: 10px 12px; font-size: 14px;
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; color: var(--text);
+}
+.bar input:focus, .bar select:focus {
+  outline: none; border-color: var(--gold); box-shadow: var(--focus-ring);
+}
+.bar select {
+  width: 100%; min-width: 0; padding: 9px 10px; font-size: 14px;
+  background: var(--panel2); border: 1px solid var(--line);
+  border-radius: 8px; color: var(--text);
+}
+.bar button {
+  padding: 10px 22px; font-size: 14px; font-weight: 600; cursor: pointer;
+  background: var(--accent); color: var(--on-accent); border: none; border-radius: 8px;
+}
+.bar button:hover { background: var(--accent-hover); }
+.bar button:disabled { opacity: .55; cursor: not-allowed; }
+.cmp-go { display: flex; }
+
+/* The token's state, on its own line under the two URLs. Read-only: the token
+   is entered under Administration → Settings, and it is write-only even there,
+   so the only thing that can be shown anywhere is whether there is one and
+   whether it works. Spans the bar so it does not drag a grid column wider than
+   the text in it. */
+.cmp-tokenstate {
+  grid-column: 1 / -1; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px;
+  margin-top: -2px; font-size: 12px; color: var(--muted);
+}
+/* Styled here rather than borrowed from shell.css: that rule is
+   `.fieldset > .fieldset-label`, and this label has no .fieldset around it —
+   the row is horizontal and .fieldset is a column. */
+.cmp-tokenstate .fieldset-label {
+  font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .07em; color: var(--muted);
+}
+.cmp-tokenstate .cmp-tokenhint { color: var(--muted); }
+.cmp-tokenstate a { color: var(--accent2); text-decoration: underline; text-underline-offset: 2px; }
+.cmp-tokenstate a:hover { color: var(--accent); }
+.token-state { font-weight: 400; text-transform: none; letter-spacing: 0; }
+.token-state.bad { color: var(--err); }
+
+@media (max-width: 1200px) {
+  .bar { grid-template-columns: 1fr 1fr 1fr; }
+  .bar .cmp-figma, .bar .cmp-page { grid-column: span 3; }
+}
+@media (max-width: 700px) {
+  .bar { grid-template-columns: 1fr; padding: 14px 16px; }
+  .bar .cmp-figma, .bar .cmp-page, .bar .cmp-go { grid-column: 1 / -1; }
+  .cmp-go button { width: 100%; }
+}
+
+.split { flex: 1 1 auto; display: flex; min-height: 0; }
+.pane { display: flex; flex-direction: column; min-width: 60px; overflow: hidden; }
+.pane.left { flex: 0 0 50%; }
+.pane.right { flex: 1; }
+/* The min-height is the right header's Browse ⟷ Comment switch (26px tall,
+   measured) with this padding and border round it. Without it the right bar
+   grows by that switch and stands taller than the left one, so the two panes'
+   content starts at different heights. */
+.pane .phead {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 8px 14px; background: var(--panel2); border-bottom: 1px solid var(--line);
+  font-size: 12px; color: var(--muted); flex: 0 0 auto; min-height: 43px;
+}
+.pane .phead .tag { font-weight: 700; color: var(--text); text-transform: uppercase; letter-spacing: .04em; }
+.pane .stage { flex: 1; overflow: auto; background: #e5e5e5; position: relative; }
+.pane iframe { border: 0; display: block; background: #fff; }
+.pane .stage img { display: block; }
+
+/* The Browse ⟷ Comment switch, on a light strip rather than the review page's
+   dark bar. Only the three colours change — see .modesw in comments.css, which
+   is the same control in the same words, because a person who has used one of
+   these screens should not have to learn the other.
+ *
+ * The lime under ink is the app's own accent pair, which is what the thrown
+ * state is everywhere else here. */
+.pane .phead .modesw {
+  --sw-on: var(--accent);
+  --sw-ink: var(--on-accent);
+  --sw-track: #c9c9c9;
+  font-size: 12px;
+  padding: 2px 4px;
+}
+/* The header is 12px muted text and this is the one control in it that is not
+   a word — so it gets the text colour, and the live side carries the pill. */
+.pane .phead .modesw .lbl { color: var(--text); }
+
+/* The page and the pins over it.
+ *
+ * The wrapper hugs the scaled page — CSS `zoom` is a layout property, so what
+ * the parent measures is the rendered size — and is the containing block the
+ * pin layer is positioned in. The layer itself is given an explicit box in
+ * rendered pixels by PageStage, because the picture sits in four different
+ * places in this pane: fitted, zoomed past the pane, centred in a phone shell,
+ * and narrower than the device screen it is shown on.
+ *
+ * Everything inside it is the review page's — .pins, .pin, .composer, .thread
+ * — and lives in comments.css, which both pages load. */
+.pane .stage .pagewrap { position: relative; width: fit-content; }
+.pane .stage .pinbox { position: absolute; }
+/* Same cursor as the review page's stage, for the same reason: it is the only
+   thing that says a click will leave a comment rather than do nothing. */
+.pane .stage.commenting { cursor: crosshair; }
+
+/* The design pane's scaler. Its width is the Figma frame's own — set inline,
+   because only the component knows it — and CSS `zoom` brings that down to the
+   pane, so the whole design is in view instead of its left-hand slice.
+ *
+ * Centred, for the two cases where the scaled width is not the pane width: a
+ * phone frame, which is clamped to its real size and would otherwise sit against
+ * the left edge while the phone shell across the divider is centred; and a zoom
+ * step that lands under the pane width. Past the pane width the auto margins
+ * collapse on their own and the stage scrolls, which is the panning. */
+#figmaScaler { margin: 0 auto; }
+
+/* The shell a phone-width page is drawn in.
+ *
+ * A mobile Figma frame comes back around 390px wide and the page is rendered at
+ * exactly that — the layout on both sides is already the mobile one. What did
+ * not match was the size: Figma fits its own device frame inside the pane, a
+ * phone sitting small in the middle, while this side took the same 390px and
+ * zoomed it to fill 800. Two panes showing the same design at 1x and 2x, which
+ * is not something anyone can read one against the other.
+ *
+ * So: real size, centred, in a bezel — near enough the device frame opposite
+ * that the eye can go between them. Only the size changes. The capture, the
+ * pixel diff and every section measurement already ran at the frame's width and
+ * are untouched by any of this.
+ *
+ * `width: fit-content` measures the scaler inside, and because the zoom is CSS
+ * `zoom` rather than a transform, that measurement is the scaled width — the
+ * bezel fits the page at whatever scale it ends up at. The padding stays put:
+ * it is outside the zoom, so the bezel is the same thickness either way.
+ */
+.pane .stage .phone {
+  width: fit-content;
+  margin: 18px auto;
+  /* A real phone's proportions, so this reads as the same device Figma draws
+     beside it rather than as a black rectangle: a bezel you can see, a body
+     corner about an eighth of the width, and a screen radius that is the body's
+     less the bezel. Measured off an iPhone 14 mockup.
+   *
+   * Fixed px rather than a ratio of the screen, because the page inside is at
+   * 1:1 and so is a real phone's 9pt bezel. fitPage() reads this back off the
+   * element (shellBox), so changing it here needs no change there. */
+  padding: 14px;
+  /* The device's own colourway, handed down from the preset Figma names — see
+     COLOURWAYS in ComparePage.tsx. The fallback is here as well as there
+     because a stray .phone with no inline variable should still be a phone. */
+  background: var(--phone-body, #1c1c1e);
+  border-radius: 54px;
+  /* The lit metal edge, then the drop shadow. Two shadows rather than a border,
+     so neither adds to the box fitPage has to fit into. */
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / .14),
+    0 10px 30px rgb(0 0 0 / .3);
+  position: relative;
+}
+/* Rounded like a screen, and clipping the page's own corners to match.
+ *
+ * The screen is the *device's* width, which the design does not have to fill —
+ * so the page is centred in it and the device shows either side of a design
+ * narrower than the phone it was drawn for. */
+.pane .stage .phone > #pageScaler {
+  border-radius: 40px;
+  overflow: hidden;
+  background: var(--phone-body, #1c1c1e);
+  display: flex;
+  justify-content: center;
+}
+
+/* The camera cut-out, which is the one part of a phone's face that says which
+   phone at a glance: a notch on an iPhone X–14, the pill on a 14 Pro and later.
+ *
+ * Drawn in the bezel, above the screen, rather than over the page the way a real
+ * one sits. A real notch covers the top of what is behind it, and this is a tool
+ * for finding out what is at the top of a page — a sticky header hidden by
+ * decoration is the one thing this must not do. It costs nothing: the bezel is
+ * 12px and the cut-out fits inside it. */
+.pane .stage .phone[data-cutout]::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  /* A real notch is the same black as the bezel around it, which on a midnight
+     phone makes it invisible — accurate, and useless for saying which device
+     this is. Solid black with a hairline, so it reads on a black body and a
+     titanium one alike. */
+  background: #000;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / .16);
+  pointer-events: none;
+}
+/* Both sit in the 14px bezel with their lower edge on the screen, which is where
+   they look right without taking a pixel of the page. A notch hangs off the top
+   of the screen and is square-shouldered; an island floats clear of it. */
+.pane .stage .phone[data-cutout="notch"]::after {
+  width: 38%; height: 12px; top: 2px; border-radius: 0 0 8px 8px;
+}
+.pane .stage .phone[data-cutout="island"]::after {
+  width: 24%; height: 9px; top: 3px; border-radius: 5px;
+}
+
+/* Neutral-300 rather than --line: --line is neutral-200, the same colour as the
+   stages on either side, so the handle was invisible until hover coloured it
+   and you had to find it by feel. A step darker reads against both the stage
+   and the lighter --panel2 header it also crosses. */
+.divider {
+  flex: 0 0 6px; cursor: col-resize; background: #d4d4d4;
+  transition: background .15s;
+}
+/* --gold rather than --accent, or hover would make the handle *lighter* than
+   its resting #d4d4d4 and undo the fix described above: the brand lime is
+   1.06:1 against the stage on either side. */
+.divider:hover, .divider.drag { background: var(--gold); }
+
+/* Both stages hold an iframe — the Figma embed on one side, the live page on
+   the other — and an iframe eats the mousemove events that cross it, delivering
+   them to its own document instead of ours. The drag listens on `window`, so as
+   soon as the cursor left the 6px handle and entered a pane the panes stopped
+   following it and froze wherever the last event landed. Taking the panes out of
+   hit-testing for the duration keeps every move on our document; the divider is
+   their sibling, not their child, so it still gets its own events. */
+.split.dragging { user-select: none; cursor: col-resize; }
+.split.dragging .pane { pointer-events: none; }
+
+.results {
+  display: none; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 10px 22px; background: var(--panel2); border-bottom: 1px solid var(--line); font-size: 13px;
+  flex: 0 0 auto;
+}
+.results .stat { display: flex; align-items: center; gap: 7px; }
+.results .num { font-size: 17px; font-weight: 700; }
+.results .num.ok { color: var(--ok); } .results .num.warn { color: var(--warn); } .results .num.err { color: var(--err); }
+.results .lbl { color: var(--muted); }
+.results button {
+  padding: 7px 14px; font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 7px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--text);
+}
+/* --on-bar, not --on-accent: this fill is --ok. The two tokens were the same
+   colour while the accent was dark violet; --on-accent is ink now and would be
+   2.4:1 on emerald. */
+.results button.primary { background: var(--ok); color: var(--on-bar); border-color: var(--ok); }
+.results button:hover { border-color: var(--gold); }
+.results .msg { color: var(--text); }
+.inline-spin { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--gold); border-radius: 50%; animation: spin .8s linear infinite; flex: 0 0 auto; }
+.placeholder { color: var(--muted); padding: 40px; text-align: center; font-size: 13px; }
+.mode { font-size: 11px; }
+.mode.iframe { color: var(--ok); }
+.mode.shot { color: var(--warn); }
+.spinner { width: 40px; height: 40px; border: 3px solid var(--line); border-top-color: var(--gold); border-radius: 50%; animation: spin .8s linear infinite; margin: 40px auto; }
+a.reopen { color: var(--accent2); text-decoration: none; }

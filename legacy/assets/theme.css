@@ -1,0 +1,207 @@
+/* Shared look and feel for every page in the app.
+   Timeless brand palette — warm cream, deep purple, gold. Gold fails contrast
+   as body text on cream (2.2:1), so it is used only for borders, fills and text
+   on purple. --gold-ink is the readable version. */
+:root {
+  --bg: #f8f6ee; --panel: #ffffff; --panel2: #f0ebdd; --line: #e0d8cb;
+  --text: #3a104a; --muted: #6e5c79; --accent: #3a104a; --accent2: #55206b;
+  --on-accent: #ffffff; --gold: #bfa660; --gold-ink: #7a6428; --sunken: #efe9db;
+  --ok: #2e7d4f; --warn: #a35a15; --err: #b81e38; --skip: #6e6873;
+  /* Focus ring. Each page scopes it to its own inputs, but the ring itself is
+     defined once so it can never drift between pages. */
+  --focus-ring: 0 0 0 3px rgba(191, 166, 96, .28);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.5 -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------------- Test evidence accordion ----------------
+   Folded under a failing test row on both the live run page and the dashboard.
+   Rendered by evidenceHtml() in public/assets/app.js. Deliberately quiet when
+   closed — a run with a dozen failures must still read as a list, not a wall. */
+.evd { margin: 6px 0 2px; font-size: 12.5px; }
+.evd > summary {
+  cursor: pointer; display: inline-block; color: var(--accent2); font-weight: 600;
+  padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--panel); list-style: none; user-select: none;
+}
+.evd > summary::-webkit-details-marker { display: none; }
+.evd > summary::before { content: '▸ '; }
+.evd[open] > summary::before { content: '▾ '; }
+.evd > summary:hover { border-color: var(--gold); }
+.evd > summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+.evd-body-wrap {
+  margin-top: 8px; padding: 12px 14px;
+  background: var(--sunken); border: 1px solid var(--line); border-radius: 8px;
+  /* The accordion sits inside a .muted detail cell on the dashboard, and its
+     own text must not inherit that — only the secondary lines are muted. */
+  color: var(--text); text-align: left; font-weight: 400;
+}
+.evd-body-wrap h4 {
+  margin: 14px 0 6px; font-size: 11px; text-transform: uppercase;
+  letter-spacing: .05em; color: var(--muted); font-weight: 700;
+}
+.evd-body-wrap h4:first-child { margin-top: 0; }
+
+.evd-fix {
+  margin: 0 0 10px; padding: 9px 11px; border-radius: 6px;
+  background: var(--panel); border-left: 3px solid var(--gold);
+}
+.evd-url { margin: 0 0 10px; color: var(--muted); word-break: break-all; }
+.evd-on, .evd-link { color: var(--accent2); }
+/* A URL that was not safe to link is shown as text — see evidenceLink(). */
+.evd-on:not(a), .evd-link:not(a) { color: var(--muted); }
+
+/* Every rule below is scoped through .evd-body-wrap on purpose. The accordion is
+   embedded in pages that style their own lists and tables — `.ilist li` in
+   dashboard.html, `.detail-wrap ol`/`li` in index.html — and those selectors
+   carry the same specificity as a bare `.evd-steps li` while loading after this
+   file, so they win the tie and strip the padding that reserves room for the
+   badge, dropping it on top of the step text. The extra class keeps the
+   component's own layout from being overridden by whatever hosts it. */
+.evd-body-wrap .evd-steps { margin: 0; padding-left: 0; list-style: none; counter-reset: evdstep; }
+.evd-body-wrap .evd-steps li {
+  counter-increment: evdstep; position: relative;
+  padding: 5px 0 5px 30px; border-bottom: 1px solid var(--line);
+  /* Host `li` rules also set their own size; the badge is sized in px and must
+     stay aligned with the text beside it. */
+  font-size: inherit;
+}
+.evd-body-wrap .evd-steps li:last-child { border-bottom: 0; }
+/* The number carries the outcome, so nothing relies on colour alone. */
+.evd-body-wrap .evd-steps li::before {
+  content: counter(evdstep); position: absolute; left: 0; top: 6px;
+  width: 20px; height: 20px; border-radius: 50%; text-align: center;
+  font-size: 10.5px; line-height: 20px; font-weight: 700;
+  background: var(--panel2); color: var(--muted);
+}
+.evd-body-wrap .evd-steps li.ok::before { content: '✓'; background: rgba(46,125,79,.16); color: var(--ok); }
+.evd-body-wrap .evd-steps li.bad::before { content: '✗'; background: rgba(184,30,56,.13); color: var(--err); }
+
+.evd-act { display: block; }
+.evd-res { display: block; color: var(--muted); word-break: break-word; }
+.evd-where { display: block; color: var(--gold-ink); font-size: 11.5px; }
+
+.evd-body-wrap .evd-find { width: 100%; border-collapse: collapse; font-size: inherit; }
+/* Same specificity trap as the steps list — `.histwrap th, .histwrap td` in
+   dashboard.html would otherwise re-pad these cells. */
+.evd-body-wrap .evd-find td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.evd-body-wrap .evd-find tr:last-child td { border-bottom: 0; }
+.evd-st {
+  width: 74px; white-space: nowrap; font-size: 11px; font-weight: 700;
+  color: var(--err); font-variant-numeric: tabular-nums;
+}
+/* On a test that passed, these rows are the things it tried on the way to a
+   working answer — not defects, so they must not read as red alarms. */
+.evd-pass .evd-st { color: var(--muted); }
+.evd-link { display: block; font-size: 11.5px; word-break: break-all; }
+
+.evd-code { margin: 0 0 10px; }
+.evd-code figcaption { font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
+.evd-code code, .evd-body code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.evd-body-wrap pre {
+  margin: 0; padding: 9px 11px; overflow-x: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+  font-size: 11.5px; line-height: 1.45; white-space: pre-wrap; word-break: break-word;
+}
+.evd-body { margin-top: 5px !important; }
+
+/* Thumbnail. A dozen full-width screenshots make the issue list unreadable, so
+   these stay small and open full size on click — see the lightbox in app.js. */
+.evd-shotlink { display: inline-block; line-height: 0; }
+.evd-shotlink:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.evd-shot {
+  display: block; width: 300px; max-width: 100%; height: auto;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--panel);
+  cursor: zoom-in;
+  /* A live capture takes a few seconds; a min-height stops the accordion
+     jumping when the image finally arrives. Sized to the 1366×900 viewport
+     it was taken at, so the reserved box matches what lands. */
+  min-height: 198px;
+}
+.evd-shotlink:hover .evd-shot { border-color: var(--gold); }
+.evd-caption { margin: 6px 0 0; font-size: 11.5px; color: var(--muted); }
+
+.evd-lightbox {
+  /* Long-hand as well as `inset`, so the backdrop cannot end up collapsed and
+     leave the page behind showing through undimmed. */
+  position: fixed; inset: 0; top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 99999;
+  display: flex; align-items: center; justify-content: center;
+  padding: 34px 28px;
+  background: rgba(28, 8, 38, .86);
+  cursor: zoom-out;
+}
+/* Shrinks to the image, which is what lets the ✕ sit on its corner rather than
+   floating in the viewport's. */
+.evd-lightbox-inner {
+  position: relative;
+  max-width: 96vw; max-height: 92vh;
+  line-height: 0;
+}
+.evd-lightbox img {
+  display: block;
+  max-width: 96vw; max-height: 92vh; width: auto; height: auto;
+  border-radius: 6px; box-shadow: 0 18px 60px rgba(0, 0, 0, .55);
+  cursor: default;
+}
+.evd-lightbox-close {
+  position: absolute; top: -13px; right: -13px; z-index: 1;
+  display: flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; padding: 0;
+  border-radius: 50%; cursor: pointer;
+  font-size: 14px; line-height: 1; font-weight: 700;
+  background: var(--panel); color: var(--text);
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .4);
+}
+.evd-lightbox-close:hover { border-color: var(--gold); background: var(--panel2); }
+.evd-lightbox-close:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* ---------------- Charts ----------------
+   Marks carry the series colour; all text here wears a text token, never the
+   data colour. See public/assets/charts.js for why each hue was chosen. */
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+.chart { position: relative; margin: 0; min-width: 0; }
+.chart figcaption {
+  font-size: 12px; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--muted); margin-bottom: 6px;
+}
+.chart-svg { width: 100%; height: 150px; display: block; overflow: visible; }
+.chart-svg:focus { outline: 2px solid var(--gold); outline-offset: 2px; }
+.chart-tick { font-size: 10px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.chart-endlabel { font-size: 11px; font-weight: 700; fill: var(--text); }
+.chart-empty { color: var(--muted); font-size: 12px; margin: 22px 0 0; }
+
+.chart-legend { display: flex; gap: 14px; margin-top: 4px; font-size: 11.5px; color: var(--muted); }
+.chart-legend span { display: flex; align-items: center; gap: 5px; }
+.chart-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+.chart-tip {
+  position: absolute; top: 20px; z-index: 5; pointer-events: none;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  padding: 7px 10px; font-size: 12px; min-width: 130px;
+  box-shadow: 0 6px 20px rgba(58, 16, 74, .14);
+}
+.chart-tip-head { color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+.chart-tip-row { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.chart-tip-key { width: 12px; height: 2px; border-radius: 1px; flex: 0 0 auto; }
+.chart-tip-row b { font-variant-numeric: tabular-nums; }
+.chart-tip-name { color: var(--muted); }
+
+.chart-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 12px; }
+.chart-table th, .chart-table td {
+  text-align: right; padding: 5px 9px; border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.chart-table thead th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; }
+.chart-table tbody th { text-align: left; font-weight: 600; }

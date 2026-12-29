@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Site Tester — Automated Full-Site QA</title>
+<link rel="stylesheet" href="/assets/theme.css" />
+<style>
+  header { padding: 22px 28px; border-bottom: 2px solid var(--gold); }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 24px 28px 60px; }
+
+  .runbar {
+    display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; padding: 16px; margin-bottom: 22px;
+  }
+  .runbar input[type=url] {
+    flex: 1 1 340px; min-width: 240px; padding: 12px 14px; font-size: 15px;
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 8px;
+    color: var(--text);
+  }
+  .runbar input[type=url]:focus {
+    outline: none; border-color: var(--gold); box-shadow: var(--focus-ring);
+  }
+  .runbar label { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .runbar input[type=number] {
+    width: 74px; padding: 8px; background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 6px; color: var(--text);
+  }
+  #run {
+    padding: 12px 30px; font-size: 15px; font-weight: 600; cursor: pointer;
+    background: var(--accent); color: var(--on-accent); border: none; border-radius: 8px;
+  }
+  #run:hover { background: var(--accent2); }
+  #run:disabled { opacity: .55; cursor: not-allowed; }
+  #stop {
+    padding: 12px 20px; font-size: 14px; cursor: pointer; background: transparent;
+    color: var(--err); border: 1px solid var(--err); border-radius: 8px; display: none;
+  }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 22px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card .n { font-size: 26px; font-weight: 700; }
+  .card .l { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .card.big { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
+  .badge { padding: 6px 14px; border-radius: 20px; font-weight: 700; font-size: 15px; }
+  .badge.PASS { background: rgba(46,125,79,.14); color: var(--ok); }
+  .badge.ISSUES { background: rgba(184,30,56,.11); color: var(--err); }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: start; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .box h2 { margin: 0; padding: 14px 16px; font-size: 14px; border-bottom: 1px solid var(--line); background: var(--panel2); }
+  .box .body { max-height: 460px; overflow: auto; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--panel2); }
+  td.u { max-width: 520px; word-break: break-all; }
+  .pill { padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+  .pill.ok { background: rgba(46,125,79,.14); color: var(--ok); }
+  .pill.bad { background: rgba(184,30,56,.11); color: var(--err); }
+  .pill.pass { background: rgba(46,125,79,.14); color: var(--ok); }
+  .pill.fail { background: rgba(184,30,56,.11); color: var(--err); }
+  .pill.skip { background: rgba(110,104,115,.13); color: var(--skip); }
+  .slow { color: var(--warn); }
+
+  tr.expandable { cursor: pointer; }
+  tr.expandable:hover td { background: var(--panel2); }
+  tr.expandable .caret { display: inline-block; color: var(--muted); font-size: 10px; transition: transform .15s; margin-right: 4px; }
+  tr.expandable.open .caret { transform: rotate(90deg); }
+  .detail-row > td { background: var(--sunken); padding: 0; }
+  .detail-wrap { padding: 12px 16px 14px 34px; }
+  .detail-sec { margin-bottom: 12px; }
+  .detail-sec:last-child { margin-bottom: 0; }
+  .detail-h { font-weight: 600; color: var(--warn); margin-bottom: 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+  .detail-h.err { color: var(--err); }
+  .detail-wrap ol { margin: 0; padding-left: 20px; }
+  .detail-wrap li { padding: 3px 0; word-break: break-all; font-size: 12px; }
+  .detail-wrap a { color: var(--accent); }
+  .perf-hints { margin: 0 0 10px; padding-left: 18px; }
+  .perf-hints li { padding: 2px 0; color: var(--warn); font-size: 12.5px; }
+  .perf-metrics { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+  .pm { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-width: 92px; }
+  .pm-v { font-size: 16px; font-weight: 700; }
+  .pm-l { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+  .perf-sub { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; margin: 8px 0 4px; }
+  .perf-list { margin: 0 0 4px; padding-left: 20px; }
+  .perf-list li { padding: 2px 0; font-size: 12px; }
+  .perf-num { color: var(--warn); font-variant-numeric: tabular-nums; margin-right: 4px; }
+  .perf-type { color: var(--skip); font-size: 11px; }
+
+  .func-item { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .func-item .top { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+  .func-item .name { font-weight: 600; }
+  .func-item .detail { color: var(--muted); font-size: 13px; margin-top: 4px; }
+
+  #log { font: 12px/1.6 ui-monospace, Menlo, Consolas, monospace; padding: 12px 16px; }
+  #log .line { white-space: pre-wrap; word-break: break-all; }
+  #log .ok { color: var(--ok); } #log .error { color: var(--err); }
+  #log .warn { color: var(--warn); } #log .info { color: var(--muted); }
+
+  .spinner { display: none; width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+  .empty { padding: 24px 16px; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<header style="display:flex;justify-content:space-between;align-items:center;gap:16px">
+  <div>
+    <h1>🔍 Site Tester</h1>
+    <p>Automated full-site QA — page load, HTTP status &amp; e-commerce functionality. Enter a URL and hit Run.</p>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap">
+    <a href="/dashboard.html" style="color:var(--accent);text-decoration:none;font-size:14px;font-weight:600;white-space:nowrap;border:1px solid var(--accent);padding:9px 16px;border-radius:8px">🗂 Backoffice</a>
+    <a href="/compare.html" style="color:var(--accent);text-decoration:none;font-size:14px;font-weight:600;white-space:nowrap;border:1px solid var(--accent);padding:9px 16px;border-radius:8px">🎨 Compare with Figma</a>
+    <a href="#" id="signout" style="color:var(--muted);text-decoration:none;font-size:14px;font-weight:600;white-space:nowrap;border:1px solid var(--line);padding:9px 16px;border-radius:8px">Sign out</a>
+  </div>
+</header>
+
+<div class="wrap">
+  <form class="runbar" id="form">
+    <input type="url" id="url" placeholder="https://example.com" required autocomplete="off" />
+    <label>Mode
+      <select id="mode" style="padding:9px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);font-size:14px">
+        <option value="full">Full crawl + tests</option>
+        <option value="functionality">Test functionality only</option>
+        <option value="single">Single page only</option>
+      </select>
+    </label>
+    <label>Max pages <input type="number" id="maxPages" value="30" min="1" max="100000" /></label>
+    <label><input type="checkbox" id="checkExternal" /> Check external links</label>
+    <span id="modeHint" style="flex:1 1 100%;color:var(--muted);font-size:12.5px"></span>
+    <button id="run" type="submit">▶ Run</button>
+    <button id="stop" type="button">■ Stop</button>
+    <div class="spinner" id="spinner"></div>
+  </form>
+
+  <div class="cards" id="cards" style="display:none">
+    <div class="card big">
+      <div class="l">Overall result</div>
+      <div style="display:flex;align-items:center;gap:14px">
+        <button id="download" type="button" style="display:none;padding:9px 18px;font-size:14px;font-weight:600;cursor:pointer;background:var(--ok);color:var(--on-accent);border:none;border-radius:8px">⬇ Download Excel</button>
+        <span class="badge" id="overall">—</span>
+      </div>
+    </div>
+    <div class="card"><div class="n" id="c-pages">0</div><div class="l">Pages checked</div></div>
+    <div class="card"><div class="n" id="c-failed">0</div><div class="l">Failed pages</div></div>
+    <div class="card"><div class="n" id="c-slow">0</div><div class="l">Slow (&gt;3s)</div></div>
+    <div class="card"><div class="n" id="c-avg">0</div><div class="l">Avg load (ms)</div></div>
+    <div class="card"><div class="n" id="c-img">0</div><div class="l">Broken images</div></div>
+    <div class="card"><div class="n" id="c-js">0</div><div class="l">JS errors</div></div>
+    <div class="card"><div class="n" id="c-func">0/0</div><div class="l">Functionality</div></div>
+  </div>
+
+  <div class="grid">
+    <div class="box">
+      <h2>Functionality tests</h2>
+      <div class="body" id="func"><div class="empty">Run a scan to see functionality results.</div></div>
+    </div>
+    <div class="box">
+      <h2>Live log</h2>
+      <div class="body" id="log"><div class="empty">Idle.</div></div>
+    </div>
+  </div>
+
+  <div class="box" style="margin-top:22px">
+    <h2>Pages <span id="pageCount" style="color:var(--muted);font-weight:400"></span></h2>
+    <div class="body">
+      <table>
+        <thead><tr><th>Status</th><th>Load</th><th>URL</th><th>Issues</th></tr></thead>
+        <tbody id="pages"><tr><td colspan="4" class="empty">No pages yet.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script src="/assets/app.js"></script>
+<script>
+let es = null;
+let pageRows = 0;
+let funcRows = 0;
+let lastResults = null; // full results from the SSE `done` event, for Excel export
+
+function resetUI() {
+  pageRows = 0; funcRows = 0;
+  lastResults = null;
+  $('download').style.display = 'none';
+  $('pages').innerHTML = '';
+  $('func').innerHTML = '';
+  $('log').innerHTML = '';
+  $('cards').style.display = 'grid';
+  $('pageCount').textContent = '';
+  ['c-pages','c-failed','c-slow','c-avg','c-img','c-js'].forEach(id => $(id).textContent = '0');
+  $('c-func').textContent = '0/0';
+  $('overall').textContent = '…'; $('overall').className = 'badge';
+}
+
+async function downloadExcel() {
+  if (!lastResults) return;
+  const btn = $('download');
+  const original = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Building…';
+  try {
+    const resp = await fetch('/api/report.xlsx', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(lastResults),
+    });
+    await downloadResponse(resp, 'site-tester-report.xlsx');
+  } catch (err) {
+    logLine('error', 'Excel export failed: ' + err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = original;
+  }
+}
+
+function logLine(level, msg) {
+  const d = document.createElement('div');
+  d.className = 'line ' + level;
+  d.textContent = msg;
+  $('log').appendChild(d);
+  $('log').scrollTop = $('log').scrollHeight;
+}
+
+function shortUrl(u) {
+  try { const x = new URL(u); return x.pathname.split('/').pop() || x.hostname; }
+  catch { return u; }
+}
+
+// Build the "why is this page slow" performance panel for the accordion.
+function renderPerf(perf, loadMs) {
+  const t = perf.timing;
+  let h = '<div class="detail-sec"><div class="detail-h">Performance — why this page is slow</div>';
+
+  // Explain, in plain language, the likely culprit.
+  const hints = [];
+  if (t && t.ttfb > 1000) hints.push('Slow server response (TTFB ' + t.ttfb + 'ms) — the server took a while to send the first byte. Check hosting/DB/caching.');
+  if ((perf.totalKB || 0) > 3000) hints.push('Heavy page (' + (perf.totalKB/1000).toFixed(1) + ' MB across ' + perf.requestCount + ' requests) — optimise/compress large assets.');
+  if ((perf.requestCount || 0) > 100) hints.push('Many requests (' + perf.requestCount + ') — consider combining/deferring scripts and images.');
+  const bigImg = (perf.largest || []).find((r) => r.type === 'img' && r.kb > 300);
+  if (bigImg) hints.push('Large image "' + shortUrl(bigImg.url) + '" (' + bigImg.kb + ' KB) — resize/compress or use WebP.');
+  if (!hints.length) hints.push('Load time was ' + loadMs + 'ms. See the resource breakdown below for the heaviest items.');
+
+  h += '<ul class="perf-hints">' + hints.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>';
+
+  if (t) {
+    h += '<div class="perf-metrics">' +
+      metric('Total load', loadMs + ' ms') +
+      metric('Server (TTFB)', t.ttfb + ' ms') +
+      metric('DOM ready', t.domContentLoaded + ' ms') +
+      metric('Requests', String(perf.requestCount || 0)) +
+      metric('Page weight', ((perf.totalKB || 0) / 1000).toFixed(2) + ' MB') +
+      '</div>';
+  }
+
+  const rows = (list) => (list || [])
+    .filter((r) => r.ms > 0 || r.kb > 0)
+    .slice(0, 6)
+    .map((r) => '<li><span class="perf-num">' + r.ms + 'ms · ' + r.kb + 'KB</span> ' +
+      '<a href="' + esc(r.url) + '" target="_blank" rel="noopener">' + esc(shortUrl(r.url)) + '</a>' +
+      ' <span class="perf-type">' + esc(r.type) + '</span></li>').join('');
+
+  const slow = rows(perf.slowest);
+  if (slow) h += '<div class="perf-sub">Slowest resources</div><ol class="perf-list">' + slow + '</ol>';
+  const large = rows(perf.largest);
+  if (large) h += '<div class="perf-sub">Largest resources</div><ol class="perf-list">' + large + '</ol>';
+
+  h += '</div>';
+  return h;
+}
+
+function metric(label, value) {
+  return '<div class="pm"><div class="pm-v">' + esc(value) + '</div><div class="pm-l">' + esc(label) + '</div></div>';
+}
+
+function addPage(p) {
+  if (pageRows === 0) $('pages').innerHTML = '';
+  pageRows++;
+  const statusTxt = p.error ? 'ERR' : (p.status ?? '?');
+  const statusCls = p.ok ? 'ok' : 'bad';
+  const isSlow = p.loadMs > 3000;
+  const issues = [];
+  if (isSlow) issues.push('<span class="slow">slow</span>');
+  if (p.brokenImages?.length) issues.push(p.brokenImages.length + ' img');
+  if (p.jsErrors?.length) issues.push(p.jsErrors.length + ' js');
+  if (p.error) issues.push(esc(p.error.slice(0, 40)));
+  const hasDetail = !!(p.brokenImages?.length || p.jsErrors?.length || p.error || (isSlow && p.perf));
+
+  const tr = document.createElement('tr');
+  if (hasDetail) tr.className = 'expandable';
+  const caret = hasDetail ? '<span class="caret">▶</span>' : '';
+  tr.innerHTML =
+    '<td><span class="pill ' + statusCls + '">' + statusTxt + '</span></td>' +
+    '<td class="' + (isSlow ? 'slow' : '') + '">' + p.loadMs + 'ms</td>' +
+    '<td class="u" title="' + esc(p.url) + '">' + caret + esc(p.url) + '</td>' +
+    '<td>' + (issues.join(', ') || '—') + '</td>';
+  $('pages').appendChild(tr);
+
+  if (hasDetail) {
+    const detailTr = document.createElement('tr');
+    detailTr.className = 'detail-row';
+    detailTr.style.display = 'none';
+    let html = '<td colspan="4"><div class="detail-wrap">';
+    if (p.error) {
+      html += '<div class="detail-sec"><div class="detail-h err">Page error</div><div>' +
+        esc(p.error) + '</div></div>';
+    }
+    if (p.brokenImages?.length) {
+      html += '<div class="detail-sec"><div class="detail-h">Broken images (' +
+        p.brokenImages.length + ')</div><ol>' +
+        p.brokenImages.map((u) =>
+          '<li><a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(u) + '</a></li>'
+        ).join('') + '</ol></div>';
+    }
+    if (p.jsErrors?.length) {
+      html += '<div class="detail-sec"><div class="detail-h">JS errors (' +
+        p.jsErrors.length + ')</div><ol>' +
+        p.jsErrors.map((e) => '<li>' + esc(e) + '</li>').join('') + '</ol></div>';
+    }
+    if (isSlow && p.perf) {
+      html += renderPerf(p.perf, p.loadMs);
+    }
+    html += '</div></td>';
+    detailTr.innerHTML = html;
+    $('pages').appendChild(detailTr);
+
+    tr.addEventListener('click', () => {
+      const open = detailTr.style.display !== 'none';
+      detailTr.style.display = open ? 'none' : 'table-row';
+      tr.classList.toggle('open', !open);
+    });
+  }
+  $('pageCount').textContent = '(' + pageRows + ')';
+}
+
+function addFunc(f) {
+  if (funcRows === 0) $('func').innerHTML = '';
+  funcRows++;
+  const div = document.createElement('div');
+  div.className = 'func-item';
+  // `f.detail` carries strings read off the *tested* site (page URLs, error
+  // text), so it must be escaped just like the page rows are.
+  div.innerHTML =
+    '<div class="top"><span class="name">' + esc(f.name) + '</span>' +
+    '<span class="pill ' + esc(f.status) + '">' + esc(f.status.toUpperCase()) + '</span></div>' +
+    '<div class="detail">' + esc(f.detail || '') + '</div>' +
+    // A live run carries its evidence — screenshot included — in the same SSE
+    // event, so there is nothing to fetch: the accordion works before the run
+    // has even been saved.
+    evidenceHtml(f.evidence, null, f.status);
+  $('func').appendChild(div);
+}
+
+function applySummary(s) {
+  $('c-pages').textContent = s.pagesChecked;
+  $('c-failed').textContent = s.failedPages;
+  $('c-slow').textContent = s.slowPages;
+  $('c-avg').textContent = s.avgLoadMs;
+  $('c-img').textContent = s.brokenImages;
+  $('c-js').textContent = s.jsErrors;
+  $('c-func').textContent = s.funcPass + '/' + (s.funcPass + s.funcFail + s.funcSkip);
+  const ok = s.overall === 'PASS';
+  $('overall').textContent = s.overall;
+  $('overall').className = 'badge ' + (ok ? 'PASS' : 'ISSUES');
+}
+
+function stopRun() {
+  if (es) { es.close(); es = null; }
+  $('run').disabled = false;
+  $('stop').style.display = 'none';
+  $('spinner').style.display = 'none';
+}
+
+$('form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (es) es.close();
+  resetUI();
+  const url = encodeURIComponent($('url').value.trim());
+  const maxPages = $('maxPages').value || 30;
+  const checkExternal = $('checkExternal').checked ? 1 : 0;
+  const mode = $('mode').value;
+  $('run').disabled = true;
+  $('stop').style.display = 'inline-block';
+  $('spinner').style.display = 'inline-block';
+
+  es = new EventSource('/api/run?url=' + url + '&maxPages=' + maxPages + '&checkExternal=' + checkExternal + '&mode=' + mode);
+  es.addEventListener('log', (ev) => { const d = JSON.parse(ev.data); logLine(d.level, d.msg); });
+  es.addEventListener('page', (ev) => addPage(JSON.parse(ev.data)));
+  es.addEventListener('func', (ev) => addFunc(JSON.parse(ev.data)));
+  es.addEventListener('summary', (ev) => applySummary(JSON.parse(ev.data)));
+  es.addEventListener('done', (ev) => {
+    try { lastResults = JSON.parse(ev.data); } catch { lastResults = null; }
+    if (lastResults && lastResults.pages && lastResults.pages.length) {
+      $('download').style.display = 'inline-block';
+    }
+    logLine('ok', '✓ Scan complete.');
+    stopRun();
+  });
+  es.addEventListener('fatal', (ev) => { logLine('error', 'Fatal: ' + JSON.parse(ev.data).message); stopRun(); });
+  es.onerror = () => { if (es && es.readyState === EventSource.CLOSED) stopRun(); };
+});
+
+$('signout').addEventListener('click', async (e) => {
+  e.preventDefault();
+  await sendJson('/api/auth/logout').catch(() => {}); // sign out regardless
+  location.replace('/login.html');
+});
+
+$('stop').addEventListener('click', () => { logLine('warn', 'Stopped by user.'); stopRun(); });
+$('download').addEventListener('click', downloadExcel);
+// Max pages only means anything for a full crawl, so grey it out otherwise and
+// say what the chosen mode actually does.
+const MODE_HINTS = {
+  full: 'Crawls the site and runs all 12 functionality tests. The most thorough, and the slowest.',
+  functionality: 'Skips the crawl — loads the entry page for its links, then runs all 12 functionality tests (search, filters, add-to-cart, cart, checkout, newsletter, contact, login, robots/sitemap). Fast way to confirm the shop still works.',
+  single: 'Tests only the URL above. Detects what kind of page it is and runs just the checks that apply.',
+};
+function applyMode() {
+  const mode = $('mode').value;
+  const crawls = mode === 'full';
+  $('maxPages').disabled = !crawls;
+  $('maxPages').style.opacity = crawls ? '1' : '.4';
+  $('modeHint').textContent = MODE_HINTS[mode];
+}
+$('mode').addEventListener('change', applyMode);
+applyMode();
+</script>
+</body>
+</html>

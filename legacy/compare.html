@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Compare — Figma vs Page</title>
+<link rel="stylesheet" href="/assets/theme.css" />
+<style>
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; }
+  header { padding: 14px 22px; border-bottom: 2px solid var(--gold); }
+  header h1 { margin: 0; font-size: 17px; display: inline-block; }
+  header a.back { color: var(--muted); text-decoration: none; font-size: 13px; margin-left: 14px; }
+  header a.back:hover { color: var(--accent); }
+
+  .bar {
+    display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+    padding: 14px 22px; background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  .bar input[type=url] {
+    flex: 1 1 300px; min-width: 200px; padding: 10px 12px; font-size: 14px;
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; color: var(--text);
+  }
+  .bar input[type=url]:focus {
+    outline: none; border-color: var(--gold); box-shadow: var(--focus-ring);
+  }
+  .bar label { color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 6px; }
+  .bar select {
+    padding: 9px 10px; background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 8px; color: var(--text);
+  }
+  .bar button {
+    padding: 10px 22px; font-size: 14px; font-weight: 600; cursor: pointer;
+    background: var(--accent); color: var(--on-accent); border: none; border-radius: 8px;
+  }
+  .bar button:hover { background: var(--accent2); }
+
+  .split { flex: 1; display: flex; min-height: 0; }
+  .pane { display: flex; flex-direction: column; min-width: 60px; overflow: hidden; }
+  .pane.left { flex: 0 0 50%; }
+  .pane.right { flex: 1; }
+  .pane .phead {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 8px 14px; background: var(--panel2); border-bottom: 1px solid var(--line);
+    font-size: 12px; color: var(--muted); flex: 0 0 auto;
+  }
+  .pane .phead .tag { font-weight: 700; color: var(--text); text-transform: uppercase; letter-spacing: .04em; }
+  .pane .stage { flex: 1; overflow: auto; background: #e8e2d4; position: relative; }
+  .pane iframe { border: 0; display: block; background: #fff; }
+  .pane .stage img { display: block; }
+
+  .divider {
+    flex: 0 0 6px; cursor: col-resize; background: var(--line);
+    transition: background .15s;
+  }
+  .divider:hover, .divider.drag { background: var(--accent); }
+
+  .results {
+    display: none; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding: 10px 22px; background: var(--panel2); border-bottom: 1px solid var(--line); font-size: 13px;
+  }
+  .results .stat { display: flex; align-items: center; gap: 7px; }
+  .results .num { font-size: 17px; font-weight: 700; }
+  .results .num.ok { color: var(--ok); } .results .num.warn { color: var(--warn); } .results .num.err { color: var(--err); }
+  .results .lbl { color: var(--muted); }
+  .results button {
+    padding: 7px 14px; font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 7px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--text);
+  }
+  .results button.primary { background: var(--ok); color: var(--on-accent); border-color: var(--ok); }
+  .results button:hover { border-color: var(--accent); }
+  .results .msg { color: var(--text); }
+  .inline-spin { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; flex: 0 0 auto; }
+  .placeholder { color: var(--muted); padding: 40px; text-align: center; font-size: 13px; }
+  .mode { font-size: 11px; }
+  .mode.iframe { color: var(--ok); }
+  .mode.shot { color: var(--warn); }
+  .spinner { width: 40px; height: 40px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; margin: 40px auto; }
+  a.reopen { color: var(--accent); text-decoration: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎨 Compare — Figma vs Page</h1>
+  <a class="back" href="/">← Back to Site Tester</a>
+  <a class="back" href="/dashboard.html">🗂 Backoffice</a>
+</header>
+
+<div class="bar">
+  <input type="url" id="figma" placeholder="Figma share link (Anyone with link → can view)" autocomplete="off" />
+  <input type="url" id="page" placeholder="https://your-page-url" autocomplete="off" />
+  <label>Width
+    <select id="width">
+      <option value="1920">Large desktop 1920</option>
+      <option value="1440">Desktop 1440</option>
+      <option value="1280">Laptop 1280</option>
+      <option value="1024">Small 1024</option>
+      <option value="991">Large tablet 991</option>
+      <option value="768">Tablet 768</option>
+      <option value="390">Mobile 390</option>
+      <option value="375">Small mobile 375</option>
+    </select>
+  </label>
+  <label>Page
+    <select id="pageMode">
+      <option value="auto">Auto</option>
+      <option value="iframe">Live iframe</option>
+      <option value="shot">Screenshot</option>
+    </select>
+  </label>
+  <input type="password" id="figmaToken" placeholder="Figma token (for visual diff)"
+    title="Personal access token from figma.com → Settings → Security → Personal access tokens. Needed for the automated visual diff. Stored only in this browser."
+    autocomplete="off" style="flex:0 1 200px;min-width:150px;padding:10px 12px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text)" />
+  <button id="go" type="button">Compare</button>
+</div>
+
+<div class="results" id="results"></div>
+
+<div class="split" id="split">
+  <div class="pane left" id="leftPane">
+    <div class="phead"><span class="tag">Figma design</span><span id="figmaNote"></span></div>
+    <div class="stage" id="figmaStage"><div class="placeholder">Paste a Figma share link and a page URL, then hit Compare.</div></div>
+  </div>
+  <div class="divider" id="divider"></div>
+  <div class="pane right" id="rightPane">
+    <div class="phead"><span class="tag">Your page</span><span id="pageNote"></span></div>
+    <div class="stage" id="pageStage"><div class="placeholder">Your designed page will render here.</div></div>
+  </div>
+</div>
+
+<script src="/assets/app.js"></script>
+<script>
+// Prefill the page URL from ?url= (so we can jump here from the main tester).
+const params = new URLSearchParams(location.search);
+if (params.get('url')) $('page').value = params.get('url');
+if (params.get('figma')) $('figma').value = params.get('figma');
+
+// Persist the Figma token in this browser only.
+$('figmaToken').value = localStorage.getItem('figmaToken') || '';
+$('figmaToken').addEventListener('change', (e) => localStorage.setItem('figmaToken', e.target.value.trim()));
+
+let lastCompareId = null;   // server cache id for the Excel report
+let lastDiffImg = null;     // diff image data URL
+let showingDiff = false;
+let curPageUrl = '';
+let curWidth = '1440';
+
+function figmaEmbedUrl(link) {
+  return 'https://www.figma.com/embed?embed_host=share&url=' + encodeURIComponent(link);
+}
+
+function renderFigma(link) {
+  const stage = $('figmaStage');
+  if (!link) { stage.innerHTML = '<div class="placeholder">No Figma link provided.</div>'; return; }
+  stage.innerHTML = '';
+  const f = document.createElement('iframe');
+  f.src = figmaEmbedUrl(link);
+  f.style.width = '100%';
+  f.style.height = '100%';
+  f.allowFullscreen = true;
+  stage.appendChild(f);
+  $('figmaNote').textContent = '';
+}
+
+// Scale the page pane's content so it fills the pane width — matching the Figma
+// side (which always fits its pane). Uses CSS `zoom` so scroll height stays correct.
+function fitPage() {
+  const stage = $('pageStage');
+  const scaler = document.getElementById('pageScaler');
+  if (!stage || !scaler) return;
+  const W = parseInt(curWidth, 10) || 1440;
+  const s = stage.clientWidth / W;
+  scaler.style.zoom = s;
+  const f = scaler.querySelector('iframe');
+  if (f) f.style.height = (stage.clientHeight / s) + 'px'; // fill pane height after zoom
+}
+
+function showIframe(url, width) {
+  const stage = $('pageStage');
+  const note = $('pageNote');
+  stage.innerHTML = '';
+  const scaler = document.createElement('div');
+  scaler.id = 'pageScaler';
+  const f = document.createElement('iframe');
+  f.src = url;
+  f.style.width = width + 'px';
+  f.style.border = '0';
+  scaler.appendChild(f);
+  stage.appendChild(scaler);
+  note.textContent = 'live iframe'; note.className = 'mode iframe';
+  fitPage();
+}
+
+async function showScreenshot(url, width) {
+  const stage = $('pageStage');
+  const note = $('pageNote');
+  stage.innerHTML = '<div class="spinner"></div>';
+  note.textContent = 'capturing…'; note.className = 'mode shot';
+  try {
+    const r = await fetch('/api/screenshot?url=' + encodeURIComponent(url) + '&width=' + width);
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      throw new Error(j.error || ('HTTP ' + r.status));
+    }
+    const blob = await r.blob();
+    stage.innerHTML = '';
+    const scaler = document.createElement('div');
+    scaler.id = 'pageScaler';
+    const img = document.createElement('img');
+    img.src = URL.createObjectURL(blob);
+    img.style.width = width + 'px';
+    img.style.maxWidth = 'none';
+    img.style.display = 'block';
+    img.alt = 'Screenshot of ' + url;
+    scaler.appendChild(img);
+    stage.appendChild(scaler);
+    note.textContent = 'screenshot'; note.className = 'mode shot';
+    fitPage();
+  } catch (e) {
+    stage.innerHTML = '<div class="placeholder">Could not capture this page:<br><b>' + esc(e.message) + '</b><br><br>' +
+      '<a class="reopen" href="' + esc(url) + '" target="_blank" rel="noopener">Open it in a new tab ↗</a></div>';
+    note.textContent = 'capture failed'; note.className = 'mode shot';
+  }
+}
+
+async function renderPage(url, width) {
+  const stage = $('pageStage');
+  const note = $('pageNote');
+  if (!url) { stage.innerHTML = '<div class="placeholder">No page URL provided.</div>'; return; }
+  const mode = $('pageMode').value;
+
+  if (mode === 'iframe') return showIframe(url, width);
+  if (mode === 'shot') return showScreenshot(url, width);
+
+  // Auto: check headers; embed live if framing is allowed, else screenshot.
+  stage.innerHTML = '<div class="spinner"></div>';
+  note.textContent = 'checking…'; note.className = 'mode';
+  let framable = true;
+  try {
+    const r = await fetch('/api/framecheck?url=' + encodeURIComponent(url));
+    const data = await r.json();
+    framable = !!data.framable;
+    note.title = data.reason || '';
+  } catch { framable = true; }
+
+  if (framable) showIframe(url, width);
+  else await showScreenshot(url, width);
+}
+
+$('go').addEventListener('click', () => {
+  const figma = $('figma').value.trim();
+  const page = $('page').value.trim();
+  const width = $('width').value;
+  curPageUrl = page; curWidth = width; showingDiff = false;
+  renderFigma(figma);
+  renderPage(page, width);
+  runAutoTest(page, figma, width);
+});
+
+// ---- Automated test: page QA + visual Figma diff ----
+async function runAutoTest(pageUrl, figmaUrl, width) {
+  if (!pageUrl) return;
+  const bar = $('results');
+  const go = $('go');
+  bar.style.display = 'flex';
+  bar.innerHTML = '<span class="inline-spin"></span>' +
+    '<span class="msg">Testing page &amp; comparing to Figma… <b>this can take up to a minute</b> on slow sites — please wait.</span>';
+  go.disabled = true; go.textContent = 'Testing…';
+  lastCompareId = null; lastDiffImg = null;
+  try {
+    const data = await sendJson('/api/autocompare', {
+      pageUrl,
+      figmaUrl,
+      figmaToken: $('figmaToken').value.trim(),
+      width,
+    });
+    lastCompareId = data.id;
+    renderResults(data);
+  } catch (e) {
+    bar.innerHTML = '<span class="msg" style="color:var(--err)">Auto-test failed: ' + esc(e.message) + '</span>';
+  } finally {
+    go.disabled = false; go.textContent = 'Compare';
+  }
+}
+
+function renderResults(data) {
+  const bar = $('results');
+  const qa = data.qa || {};
+  const v = data.visual || {};
+  const issueN = qa.issueCount || 0;
+  const issueCls = issueN === 0 ? 'ok' : 'err';
+
+  let html = '';
+  // QA issues
+  html += '<span class="stat"><span class="num ' + issueCls + '">' + issueN + '</span>' +
+    '<span class="lbl">QA issue' + (issueN === 1 ? '' : 's') + '</span></span>';
+
+  // Visual mismatch
+  if (v.error) {
+    html += '<span class="stat msg" title="' + esc(v.error) + '">🎨 Visual diff: ' + esc(v.error) + '</span>';
+  } else {
+    lastDiffImg = v.diffImg || null;
+    const pct = (v.mismatch * 100).toFixed(1) + '%';
+    const cls = v.mismatch <= 0.05 ? 'ok' : v.mismatch <= 0.15 ? 'warn' : 'err';
+    html += '<span class="stat"><span class="num ' + cls + '">' + pct + '</span>' +
+      '<span class="lbl">pixel mismatch vs Figma</span></span>';
+    html += '<button id="diffToggle" type="button">Show diff</button>';
+
+    // Section-by-section summary
+    if (v.sections) {
+      const sc = v.sections;
+      const flagged = sc.flagged || 0;
+      const scls = flagged === 0 ? 'ok' : 'err';
+      const flaggedList = (sc.rows || []).filter((r) => r.flags && r.flags.length)
+        .map((r) => '• ' + (r.pageLabel || 'section ' + (r.index + 1)) + ': ' + (r.description || r.flags.join(', '))).join('\n');
+      html += '<span class="stat" title="' + esc(flaggedList || 'All matched sections within tolerance') + '">' +
+        '<span class="num ' + scls + '">' + flagged + '</span>' +
+        '<span class="lbl">of ' + sc.rows.length + ' sections differ (font/height/gap)</span></span>';
+    }
+  }
+  html += '<button id="dlReport" type="button" class="primary">⬇ Download Excel report</button>';
+  bar.innerHTML = html;
+
+  if ($('diffToggle')) $('diffToggle').addEventListener('click', toggleDiff);
+  $('dlReport').addEventListener('click', downloadReport);
+}
+
+function toggleDiff() {
+  const btn = $('diffToggle');
+  if (!lastDiffImg) return;
+  if (showingDiff) {
+    showingDiff = false;
+    btn.textContent = 'Show diff';
+    renderPage(curPageUrl, curWidth);
+  } else {
+    showingDiff = true;
+    btn.textContent = 'Show page';
+    const stage = $('pageStage');
+    stage.innerHTML = '';
+    const img = document.createElement('img');
+    img.src = lastDiffImg;
+    img.style.width = '100%';
+    img.alt = 'Visual diff';
+    stage.appendChild(img);
+    $('pageNote').textContent = 'diff (red = changed)'; $('pageNote').className = 'mode shot';
+  }
+}
+
+async function downloadReport() {
+  if (!lastCompareId) return;
+  const btn = $('dlReport');
+  const orig = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Building…';
+  try {
+    const r = await fetch('/api/comparereport.xlsx?id=' + encodeURIComponent(lastCompareId));
+    await downloadResponse(r, 'compare-report.xlsx');
+  } catch (e) {
+    alert('Report download failed: ' + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = orig;
+  }
+}
+
+// ---- Draggable divider ----
+const split = $('split');
+const left = $('leftPane');
+const divider = $('divider');
+let dragging = false;
+divider.addEventListener('mousedown', (e) => { dragging = true; divider.classList.add('drag'); e.preventDefault(); });
+window.addEventListener('mouseup', () => { dragging = false; divider.classList.remove('drag'); });
+window.addEventListener('mousemove', (e) => {
+  if (!dragging) return;
+  const rect = split.getBoundingClientRect();
+  let pct = ((e.clientX - rect.left) / rect.width) * 100;
+  pct = Math.max(10, Math.min(90, pct));
+  left.style.flex = '0 0 ' + pct + '%';
+  fitPage(); // keep the page scaled to its (now-resized) pane
+});
+window.addEventListener('resize', fitPage);
+</script>
+</body>
+</html>

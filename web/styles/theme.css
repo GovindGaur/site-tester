@@ -1,0 +1,668 @@
+/* Shared look and feel for every page in the app.
+
+   ---------------- Why this file is inside @layer legacy ----------------
+
+   Everything below is wrapped in one `@layer legacy {}` block, and the closing
+   brace is the last line of the file. The bodies are not re-indented: the layer
+   is a cascade instruction, not a nesting change, and reflowing 380 lines to
+   express it would bury the actual palette change in whitespace.
+
+   The layer is what lets Tailwind utilities override these rules on converted
+   markup without a specificity fight — see the long note at the top of
+   tailwind.css, which declares the order (`theme, base, legacy, components,
+   utilities`). shell.css and dashboard.css carry the same wrapper for the same
+   reason. The four stylesheets that are *not* wrapped — login, setup, review,
+   compare — are unlayered on purpose, which puts them above every layer and out
+   of the changeover's reach.
+
+   ---------------- Palette ----------------
+
+   Neutral surfaces, lime accent — the Simul Digital brand, read off the live
+   site rather than invented here. simuldigital.co.uk builds everything from
+   near-black #1b1b1b and one lime, #c2ff85, and it pairs them in exactly one
+   direction: `background: #c2ff85; color: #1b1b1b`. That pairing is the whole
+   reason the tokens below are shaped the way they are.
+
+   The surfaces are Tailwind's `neutral` scale rather than `slate`, so a token
+   here and the equivalent utility on converted markup are the same colour
+   rather than two that nearly match. Neutral and not slate because slate is
+   blue-tinted and the site is not: --muted lands on #737373, one step off the
+   #707070 the site sets its own body copy in.
+
+   ---------------- Why there are three limes ----------------
+
+   #c2ff85 measures 1.3:1 on white. It is a *fill* and nothing else — as text,
+   as a border, as a focus ring it is invisible, which is why the site only ever
+   uses it under dark ink. So the brand lime is --accent, and two darker steps
+   carry it onto light surfaces:
+
+     --accent   #c2ff85  fill only            (ink on it: 14.7:1)
+     --gold     #4d7c0f  rings, hover borders (5.0:1 on white)
+     --accent2  #3f6212  lime as text         (7.1:1 on white)
+
+   --gold keeps its old name because ~60 rules reference it; it is the ring and
+   hover-border colour, as it always was. --gold-ink is the same value as
+   --accent2, as it already was before this palette.
+
+   ---------------- Two traps this palette walks into ----------------
+
+   Both come from the accent flipping from dark to light, and both are silent —
+   nothing errors, the text just stops being readable. They are why --on-bar and
+   --accent-hover exist.
+
+   1. --on-accent is not "white". It used to be, because the accent was dark
+      violet, and three rules quietly took it to mean white on *other* dark
+      fills: the danger button on --err (below), /compare's primary button on
+      --ok, and /review's toast on --text. Ink on any of those is unreadable.
+      Those three now say --on-bar, which *is* white and only means white.
+
+   2. --accent2 is not the hover fill. It used to be both, because one dark
+      violet could be a hover fill and link text at once. A light accent splits
+      them: the primary button hovers to --accent-hover and keeps its ink, and
+      --accent2 stays the dark ink step. Five buttons hover through it —
+      .dlg-btn.primary below, plus login, setup, compare and dashboard.
+
+   --bar is the near-black the site puts its own header in, and /review's topbar
+   with it. That bar was --accent while the accent was dark; a lime bar would
+   have taken every rgba(255,255,255,…) border and knob on that page with it.
+
+   The three status colours are the -700 step rather than -600: each is used as
+   text on a white or barely-tinted card, and -600 rose measures 4.2:1 there
+   against 5.9:1 for -700. The -600 steps are still used, as the *fills* those
+   words sit on. They are emerald/amber/rose and deliberately did not move with
+   the rest of the palette: --ok is blue-green and the accent is yellow-green,
+   which is the gap that keeps "passed" from reading the same as "selected". */
+
+@layer legacy {
+
+:root {
+  --bg: #fafafa; --panel: #ffffff; --panel2: #fafafa; --line: #e5e5e5;
+  --text: #262626; --muted: #737373; --accent: #c2ff85; --accent2: #3f6212;
+  --on-accent: #1b1b1b; --gold: #4d7c0f; --gold-ink: #3f6212; --sunken: #f5f5f5;
+  --ok: #047857; --warn: #b45309; --err: #be123c; --skip: #737373;
+  /* The accent, hovered. A separate token and not a darker --accent2, because
+     the button keeps its ink through the hover — see trap 2 above. */
+  --accent-hover: #a5e85c;
+  /* Dark chrome, and white on it. --on-bar is the only token in this file that
+     means white; --on-accent means "readable on the accent", which is now ink. */
+  --bar: #1b1b1b; --on-bar: #ffffff;
+  /* Focus ring. Each page scopes it to its own inputs, but the ring itself is
+     defined once so it can never drift between pages. Built from --gold and not
+     --accent: the brand lime at 32% over white is barely a tint, where this
+     blends to a lime that is actually visible against the field it rings. */
+  --focus-ring: 0 0 0 3px rgba(77, 124, 15, .32);
+
+  /* The dark sidebar's own four colours are not here: nothing in this file or
+     in shell.css draws the frame any more, so they are declared once, as
+     Tailwind theme colours in tailwind.css, and reached as `bg-brand-dark` and
+     friends on AppShell's markup. */
+
+  /* Type. Inter is loaded as --font-inter and JetBrains Mono as
+     --font-jetbrains by app/layout.tsx; these two tokens are the only names the
+     stylesheets use, so a family swap is a one-line change there. They are also
+     what Tailwind's `font-sans` and `font-mono` utilities resolve to: this file
+     is in the `legacy` layer, which is later than `theme`, so these two
+     declarations win over Tailwind's defaults and one place decides the
+     families for both systems.
+
+     Inter is the body face across the whole app: 11px status badges, 12.5px
+     tables, numbers that have to line up. Its digits are all one width to begin
+     with — measured at 12.5px, `1111` and `0000` come out identical with and
+     without the feature — so the `font-variant-numeric: tabular-nums` on the
+     charts and delta columns costs nothing and keeps those columns aligned even
+     if the family is swapped again.
+
+     The var() fallbacks are load-bearing. Written as bare `var(--font-inter)`,
+     a layout that did not apply the font class would make the whole
+     font-family declaration invalid at computed-value time and drop the page
+     to the browser default serif, rather than falling through to the system
+     stack behind it. */
+  --font-sans: var(--font-inter, -apple-system), Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: var(--font-jetbrains, ui-monospace), SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+
+/* Form controls do not inherit the page font — every browser sets them in its
+   own UI face instead, which is why buttons, fields and selects were coming out
+   in Arial while the text around them was not. Only the family is inherited:
+   the sizes each page picks for its own buttons and inputs stay as they are.
+   The two `font-family: inherit` patches this used to need (dashboard.css) are
+   covered by this rule. */
+button, input, select, textarea { font-family: inherit; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.5 var(--font-sans);
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------------- Test evidence accordion ----------------
+   Folded under a failing test row on both the live run page and the dashboard.
+   Rendered by evidenceHtml() in public/assets/app.js. Deliberately quiet when
+   closed — a run with a dozen failures must still read as a list, not a wall. */
+.evd { margin: 6px 0 2px; font-size: 12.5px; }
+.evd > summary {
+  cursor: pointer; display: inline-block; color: var(--accent2); font-weight: 600;
+  padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--panel); list-style: none; user-select: none;
+}
+.evd > summary::-webkit-details-marker { display: none; }
+.evd > summary::before { content: '▸ '; }
+.evd[open] > summary::before { content: '▾ '; }
+.evd > summary:hover { border-color: var(--gold); }
+.evd > summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* ---------------- The row-as-header variant ----------------
+   Given a `header`, Evidence promotes the row it belongs to into its own
+   <summary>, so the whole issue is what you click. The pill above is what you
+   get without one — still used by the test-results cards, where the row is
+   already a card with its own buttons.
+
+   Every selector here carries both classes — `.evd.evd-row > summary` (0,2,1)
+   against `.evd > summary` (0,1,1) — because the pill rules above would
+   otherwise win on source order and put a bordered lozenge round the whole
+   issue. `user-select` is deliberately restored: an issue's text is the thing
+   you copy into a ticket, and inheriting the pill's `none` would break that. */
+.evd-row { margin: 0; font-size: inherit; }
+.evd.evd-row > summary {
+  display: block; position: relative;
+  padding: 2px 6px 2px 20px; border: 0; border-radius: 6px;
+  background: none; color: inherit; font-weight: inherit;
+  user-select: text;
+}
+/* The marker is absolutely positioned rather than prefixed to the text, so a
+   wrapping issue title aligns under itself instead of under the arrow. */
+.evd.evd-row > summary::before {
+  content: '▸'; position: absolute; left: 5px; top: 2px;
+  color: var(--muted); font-size: 10px; line-height: 1.6;
+}
+.evd.evd-row[open] > summary::before { content: '▾'; }
+.evd.evd-row > summary:hover { background: rgba(23, 23, 23, .04); }
+.evd.evd-row > summary:hover::before { color: var(--accent2); }
+.evd.evd-row[open] > summary { background: rgba(23, 23, 23, .04); }
+.evd.evd-row > summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.evd.evd-row > .evd-body-wrap { margin-left: 20px; }
+
+/* An issue with no evidence behind it — a fixed one. Same indent as the rows
+   that do open, so a list of them does not look ragged. */
+.evd-flat { padding: 2px 6px 2px 20px; }
+
+.evd-body-wrap {
+  margin-top: 8px; padding: 12px 14px;
+  background: var(--sunken); border: 1px solid var(--line); border-radius: 8px;
+  /* The accordion sits inside a .muted detail cell on the dashboard, and its
+     own text must not inherit that — only the secondary lines are muted. */
+  color: var(--text); text-align: left; font-weight: 400;
+}
+.evd-body-wrap h4 {
+  margin: 14px 0 6px; font-size: 11px; text-transform: uppercase;
+  letter-spacing: .05em; color: var(--muted); font-weight: 700;
+}
+.evd-body-wrap h4:first-child { margin-top: 0; }
+
+.evd-fix {
+  margin: 0 0 10px; padding: 9px 11px; border-radius: 6px;
+  background: var(--panel); border-left: 3px solid var(--gold);
+}
+.evd-url { margin: 0 0 10px; color: var(--muted); word-break: break-all; }
+.evd-on, .evd-link { color: var(--accent2); }
+/* A URL that was not safe to link is shown as text — see evidenceLink(). */
+.evd-on:not(a), .evd-link:not(a) { color: var(--muted); }
+
+/* Every rule below is scoped through .evd-body-wrap on purpose. The accordion is
+   embedded in pages that style their own lists and tables — `.ilist li` in
+   dashboard.html, `.detail-wrap ol`/`li` in index.html — and those selectors
+   carry the same specificity as a bare `.evd-steps li` while loading after this
+   file, so they win the tie and strip the padding that reserves room for the
+   badge, dropping it on top of the step text. The extra class keeps the
+   component's own layout from being overridden by whatever hosts it. */
+.evd-body-wrap .evd-steps { margin: 0; padding-left: 0; list-style: none; counter-reset: evdstep; }
+.evd-body-wrap .evd-steps li {
+  counter-increment: evdstep; position: relative;
+  padding: 5px 0 5px 30px; border-bottom: 1px solid var(--line);
+  /* Host `li` rules also set their own size; the badge is sized in px and must
+     stay aligned with the text beside it. */
+  font-size: inherit;
+}
+.evd-body-wrap .evd-steps li:last-child { border-bottom: 0; }
+/* The number carries the outcome, so nothing relies on colour alone. */
+.evd-body-wrap .evd-steps li::before {
+  content: counter(evdstep); position: absolute; left: 0; top: 6px;
+  width: 20px; height: 20px; border-radius: 50%; text-align: center;
+  font-size: 10.5px; line-height: 20px; font-weight: 700;
+  background: var(--panel2); color: var(--muted);
+}
+.evd-body-wrap .evd-steps li.ok::before { content: '✓'; background: rgba(5,150,105,.16); color: var(--ok); }
+.evd-body-wrap .evd-steps li.bad::before { content: '✗'; background: rgba(225,29,72,.13); color: var(--err); }
+
+.evd-act { display: block; }
+.evd-res { display: block; color: var(--muted); word-break: break-word; }
+.evd-where { display: block; color: var(--gold-ink); font-size: 11.5px; }
+
+.evd-body-wrap .evd-find { width: 100%; border-collapse: collapse; font-size: inherit; }
+/* Same specificity trap as the steps list — `.histwrap th, .histwrap td` in
+   dashboard.html would otherwise re-pad these cells. */
+.evd-body-wrap .evd-find td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.evd-body-wrap .evd-find tr:last-child td { border-bottom: 0; }
+.evd-st {
+  width: 74px; white-space: nowrap; font-size: 11px; font-weight: 700;
+  color: var(--err); font-variant-numeric: tabular-nums;
+}
+/* On a test that passed, these rows are the things it tried on the way to a
+   working answer — not defects, so they must not read as red alarms. */
+.evd-pass .evd-st { color: var(--muted); }
+.evd-link { display: block; font-size: 11.5px; word-break: break-all; }
+
+.evd-code { margin: 0 0 10px; }
+.evd-code figcaption { font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
+.evd-code code, .evd-body code { font-family: var(--font-mono); }
+.evd-body-wrap pre {
+  margin: 0; padding: 9px 11px; overflow-x: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+  font-size: 11.5px; line-height: 1.45; white-space: pre-wrap; word-break: break-word;
+}
+.evd-body { margin-top: 5px !important; }
+
+/* Thumbnail. A dozen full-width screenshots make the issue list unreadable, so
+   these stay small and open full size on click — see the lightbox in app.js. */
+.evd-shotlink { display: inline-block; line-height: 0; }
+.evd-shotlink:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.evd-shot {
+  display: block; width: 300px; max-width: 100%; height: auto;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--panel);
+  cursor: zoom-in;
+  /* A live capture takes a few seconds; a min-height stops the accordion
+     jumping when the image finally arrives. Sized to the 1366×900 viewport
+     it was taken at, so the reserved box matches what lands. */
+  min-height: 198px;
+}
+.evd-shotlink:hover .evd-shot { border-color: var(--gold); }
+.evd-caption { margin: 6px 0 0; font-size: 11.5px; color: var(--muted); }
+
+/* ---------------- Toasts ----------------
+   <ToastProvider> in components/Toasts.tsx. Lived in dashboard.css while the
+   dashboard was the only page raising one; it is here now that /compare reports
+   its failures the same way, and so that a third page needs no new CSS.
+
+   One corner holds the stack; the toasts themselves are ordinary blocks in it.
+   They used to be individually `position: fixed` at this spot, which meant a
+   second toast covered the first exactly. Top-right: oldest sits in the corner
+   and the stack grows downwards, so a new message never shifts the one you are
+   already reading.
+
+   pointer-events: none — nothing in a toast is clickable, and a stack of them
+   sitting over the top-right of the page must not swallow clicks meant for
+   whatever is underneath.
+
+   The review page draws its own toasts from these same two class names and
+   anchors them to the bottom instead. Its rules load after this file and reset
+   the sides and the border explicitly, because a half override would leave a
+   box pinned top *and* bottom. See `.toasts` in review.css. */
+.toasts {
+  position: fixed; right: 20px; top: 20px; z-index: 50;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+  pointer-events: none;
+}
+.toast {
+  background: var(--panel2);
+  border: 1px solid var(--line); border-left: 3px solid var(--err);
+  padding: 12px 16px; border-radius: 8px; max-width: 380px; font-size: 13px;
+  box-shadow: 0 8px 28px rgba(23,23,23,.14);
+}
+.toast.ok { border-left-color: var(--ok); }
+
+/* ---------------- Tooltip ----------------
+   The bubble drawn by <Tooltips> in components/Tooltip.tsx, which is mounted
+   once by the root layout and portals this into <body>. One rule set for the
+   whole app: it replaced the browser's native `title` tooltip everywhere, and
+   the point of that was that hover labels stop looking like a browser artifact
+   and start looking like the product.
+
+   `position: fixed` and nothing else would do. These attach mostly to truncated
+   text — `.surl`, `.bar .title` — which is `overflow: hidden` by definition, and
+   the sites table around them scrolls. Anything painted inside those boxes is
+   clipped, which is why this is a portal and not a pseudo-element.
+
+   left/top arrive as inline styles, already measured and clamped to the window.
+   --caret is how far along the bubble the point sits; it is set from the
+   anchor's centre rather than the bubble's, so a tooltip pushed back inside the
+   window edge still points at the thing it belongs to. */
+.tip {
+  position: fixed; z-index: 100001; pointer-events: none;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 6px 10px; border-radius: 7px;
+  background: var(--bar); color: var(--on-bar);
+  font: 600 11.5px/1.45 var(--font-sans);
+  text-align: center; overflow-wrap: anywhere;
+  /* Line breaks written into a title — ComparePage builds a few — survive. */
+  white-space: pre-wrap;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, .3);
+  animation: tip-in .11s ease-out;
+}
+/* Above the dialog (100000) on purpose: a tooltip explaining a control in a
+   dialog is useless behind it. */
+@keyframes tip-in { from { opacity: 0; transform: translateY(2px); } }
+
+/* The caret, as a square turned into a diamond. Same colour as the bubble and
+   tucked half under it, so the two read as one shape without a border to match. */
+.tip::after {
+  content: ''; position: absolute;
+  left: var(--caret, 50%); margin-left: -4px;
+  width: 8px; height: 8px; border-radius: 1px;
+  background: var(--bar); transform: rotate(45deg);
+  top: 100%; margin-top: -4px;
+}
+.tip.below::after { top: auto; bottom: 100%; margin-top: 0; margin-bottom: -4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tip { animation: none; }
+}
+
+/* ---------------- Timestamps ----------------
+   Drawn by <Stamp> in components/Stamp.tsx, which is every date on the
+   signed-in pages. Both rules here say the same thing twice, on purpose: the
+   underline is the hint you see without moving, the cursor is the one you get
+   at the moment you are already pointing at it.
+
+   text-underline-offset keeps the dots off the descenders — without it they
+   collide with the "p" in "Sep" and the pair reads as a smudge rather than as
+   a dotted rule. currentColor at 45% rather than a fixed grey so it tracks
+   whatever the cell is: these sit on .muted text in most columns and on full
+   strength in a couple, and one fixed colour is invisible against one of them.
+   In-flow opacity is not an option — it would fade the date too. */
+.stamp {
+  text-decoration: underline dotted;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 3px;
+  cursor: help;
+}
+.stamp:hover {
+  text-decoration-color: color-mix(in srgb, currentColor 75%, transparent);
+}
+
+/* The ⓘ at the top of a column of them. Sized in em so it tracks the 11px
+   uppercase heading it follows, and nudged up by a fraction: an icon centred on
+   a capital's baseline sits low against text that has no descenders. */
+.stamp-hint {
+  display: inline-flex; align-items: center;
+  margin-left: 4px; vertical-align: -.08em;
+  color: var(--muted); cursor: help;
+}
+.stamp-hint .icon { width: 1.05em; height: 1.05em; }
+.stamp-hint:hover { color: var(--text); }
+
+.evd-lightbox {
+  /* Long-hand as well as `inset`, so the backdrop cannot end up collapsed and
+     leave the page behind showing through undimmed. */
+  position: fixed; inset: 0; top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 99999;
+  display: flex; align-items: center; justify-content: center;
+  padding: 34px 28px;
+  background: rgba(23, 23, 23, .88);
+  cursor: zoom-out;
+}
+/* Shrinks to the image, which is what lets the ✕ sit on its corner rather than
+   floating in the viewport's. */
+.evd-lightbox-inner {
+  position: relative;
+  max-width: 96vw; max-height: 92vh;
+  line-height: 0;
+}
+.evd-lightbox img {
+  display: block;
+  max-width: 96vw; max-height: 92vh; width: auto; height: auto;
+  border-radius: 6px; box-shadow: 0 18px 60px rgba(0, 0, 0, .55);
+  cursor: default;
+}
+.evd-lightbox-close {
+  position: absolute; top: -13px; right: -13px; z-index: 1;
+  display: flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; padding: 0;
+  border-radius: 50%; cursor: pointer;
+  font-size: 14px; line-height: 1; font-weight: 700;
+  background: var(--panel); color: var(--text);
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .4);
+}
+.evd-lightbox-close:hover { border-color: var(--gold); background: var(--panel2); }
+.evd-lightbox-close:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* The full-size variant — a whole-page capture, shown at its own scale in a
+   frame that scrolls. See FullOverlay in components/Lightbox.tsx for why
+   fitting one of these to the window is worse than useless.
+
+   The wrapper takes a size here rather than shrinking to its content, because
+   its content is now a scroll frame: left to itself it would size to the
+   6000px image inside and there would be nothing to scroll. */
+/* Sized to the window to begin with, then shrunk to the picture the moment it
+   loads — see fit() in Lightbox.tsx. It cannot be done in CSS alone: the frame
+   has to be *smaller* than its content for there to be anything to scroll, so
+   it cannot size itself from that content.
+ *
+ * `flex: 0 0 auto` because the parent is a flex container and the width set on
+ * this element is the whole point — anything that lets it grow silently undoes
+ * the fit above. Stated rather than left to the default: it was a generic
+ * `.full` class here that broke it once already (see Lightbox.tsx), and the
+ * failure looked like empty space rather than like a cascade problem. */
+.evd-lightbox-inner.evd-full {
+  flex: 0 0 auto; width: 96vw; height: 92vh; line-height: normal;
+}
+.evd-lightbox-scroll {
+  width: 100%; height: 100%; overflow: auto; position: relative;
+  border-radius: 6px; background: #fff; cursor: default;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, .55);
+}
+/* Natural size — the point is the pixels.
+ *
+ * Both caps have to be undone, not just the width. `.evd-lightbox img` above
+ * sets `max-height: 92vh`, and it still matches in here (same specificity, so
+ * only the properties this rule repeats are overridden). Leaving the height
+ * cap behind scales a 6000px capture down to fit the window, which is exactly
+ * the behaviour this variant exists to avoid — and it goes wrong quietly:
+ * the picture merely looks small, while the marker, which is positioned in
+ * natural-image pixels, silently lands somewhere else on the page.
+ *
+ * `display: block` kills the inline-image baseline gap that would otherwise
+ * make the frame scroll a few pixels it has no content for. */
+.evd-lightbox-scroll img {
+  display: block; max-width: none; max-height: none; width: auto; height: auto;
+}
+/* Where the comment was left. Sits in the image's own coordinate space, which
+   is what `position: relative` on the frame above is for.
+ *
+ * Not an outline around the element, which is what a tool that records the DOM
+ * node would draw. All that is stored here is a point — see normalisePin in
+ * lib/reviews.js — so boxing "the element" would mean inventing a size, and a
+ * dashed rectangle around the wrong thing is worse than an honest marker on
+ * the right spot. What it does instead is be impossible to miss.
+ *
+ * `--spot` is set inline from the comment's status colour, so the marker here
+ * agrees with the disc on its card. */
+.evd-lightbox-spot {
+  --spot: var(--accent2);
+  position: absolute; width: 0; height: 0; pointer-events: none; z-index: 2;
+}
+/* The ring that finds it. Big, soft, and animated once on arrival — the eye
+   is drawn to the movement, and then it stops rather than pulsing forever
+   under whatever the reviewer is trying to read. */
+.evd-lightbox-spot .halo {
+  position: absolute; left: 50%; top: 50%; width: 92px; height: 92px;
+  margin: -46px 0 0 -46px; border-radius: 50%;
+  border: 2px solid var(--spot);
+  background: color-mix(in srgb, var(--spot) 16%, transparent);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .85), 0 6px 22px rgba(0, 0, 0, .28);
+  animation: evd-spot-land .45s cubic-bezier(.22, 1, .36, 1);
+}
+@keyframes evd-spot-land {
+  from { transform: scale(2.1); opacity: 0; }
+  to   { transform: scale(1); opacity: 1; }
+}
+/* The number, so the marker says *which* comment — the same figure as the pin
+   on the page and the disc on the card. */
+.evd-lightbox-spot .num {
+  position: absolute; left: 50%; top: 50%;
+  display: flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; margin: -14px 0 0 -14px;
+  border-radius: 50%; border: 2px solid #fff;
+  background: var(--spot); color: #fff;
+  font-size: 13px; font-weight: 700; line-height: 1;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .45);
+}
+@media (prefers-reduced-motion: reduce) {
+  .evd-lightbox-spot .halo { animation: none; }
+}
+
+/* ---------------- Confirm / prompt dialog ----------------
+   <DialogProvider> in components/Dialog.tsx, which replaced window.confirm()
+   and window.prompt(). Here rather than in a page stylesheet because all three
+   signed-in pages and the guest review page open one.
+
+   Above the lightbox's 99999: the two cannot appear together today, but a
+   dialog is the thing being answered and must never be the thing underneath. */
+.dlg-backdrop {
+  /* Long-hand as well as `inset`, for the same reason as the lightbox: a
+     collapsed backdrop would leave the page behind live and clickable. */
+  position: fixed; inset: 0; top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 100000;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px;
+  /* Lighter than the lightbox's .86 — a screenshot replaces what is behind it,
+     a dialog asks about it, and the row you are deleting stays legible. */
+  background: rgba(23, 23, 23, .55);
+}
+.dlg {
+  width: 100%; max-width: 440px;
+  max-height: calc(100vh - 48px); overflow: auto;
+  background: var(--panel); color: var(--text);
+  border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 24px 60px rgba(23, 23, 23, .22);
+  text-align: left;
+}
+.dlg form { padding: 20px 22px 18px; }
+.dlg-title { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.35; }
+.dlg-body { margin: 8px 0 0; font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+
+.dlg-field { display: block; margin: 16px 0 0; }
+.dlg-field span {
+  display: block; margin-bottom: 6px;
+  font-size: 12px; font-weight: 600; color: var(--muted);
+}
+/* The type selectors are load-bearing, not decoration: dashboard.css styles
+   `input[type=text]` and `input[type=email]` (0,2,0) and loads after this file,
+   so a plain `.dlg-field input` (0,1,1) would lose its padding and background
+   to it. Any new input type in a dialog has to be named here too. */
+.dlg-field input[type=text],
+.dlg-field input[type=email] {
+  width: 100%; padding: 9px 11px; font: inherit; font-size: 14px;
+  background: var(--panel); color: var(--text);
+  border: 1px solid var(--line); border-radius: 8px;
+}
+.dlg-field input[type=text]:focus,
+.dlg-field input[type=email]:focus {
+  outline: none; border-color: var(--gold); box-shadow: var(--focus-ring);
+}
+/* A field whose value was submitted and refused. The border carries it and the
+   message says why — colour alone would tell nobody using a screen reader, and
+   aria-invalid plus the described-by message is what does that. */
+.dlg-field.bad input[type=text],
+.dlg-field.bad input[type=email] { border-color: var(--err); }
+.dlg-field.bad input[type=text]:focus,
+.dlg-field.bad input[type=email]:focus { border-color: var(--err); box-shadow: none; }
+.dlg-err {
+  display: block; margin-top: 6px;
+  font-style: normal; font-size: 12px; font-weight: 600; color: var(--err);
+}
+
+.dlg-list {
+  margin: 14px 0 0; max-height: 46vh; overflow: auto;
+  background: var(--sunken);
+  border: 1px solid var(--line); border-radius: 8px;
+}
+/* Two columns: the box, then the name with its note beneath. The box spans both
+   rows and is pinned to the top of them, so it stays beside the first line of a
+   name that wraps rather than drifting to the middle of the pair. */
+.dlg-check {
+  display: grid; grid-template-columns: auto 1fr; gap: 2px 9px;
+  padding: 9px 12px; font-size: 13.5px; cursor: pointer;
+  border-top: 1px solid var(--line);
+}
+.dlg-check:first-child { border-top: 0; }
+.dlg-check:hover { background: var(--panel2); }
+.dlg-check input { grid-row: 1 / span 2; align-self: start; margin: 3px 0 0; accent-color: var(--gold); }
+.dlg-check span { overflow-wrap: anywhere; }
+.dlg-check em { font-style: normal; font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
+/* Sticky, so "select all" is still reachable part-way down a long list. Its own
+   background is opaque for the same reason — the rows scroll under it. */
+.dlg-check.all {
+  position: sticky; top: 0;
+  background: var(--panel2); font-weight: 600;
+  border-bottom: 1px solid var(--line);
+}
+
+.dlg-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 18px; }
+.dlg-btn {
+  padding: 8px 15px; font: inherit; font-size: 13px; font-weight: 600;
+  cursor: pointer; border-radius: 8px;
+  background: var(--panel); color: var(--text); border: 1px solid var(--line);
+}
+/* Every hover carries :not(:disabled) — the confirm button is disabled while
+   the field is empty or nothing is ticked, and a button that lights up under
+   the pointer reads as clickable. */
+.dlg-btn:hover:not(:disabled) { background: var(--panel2); border-color: var(--gold); }
+.dlg-btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.dlg-btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+/* After `.primary`, and deliberately: the destructive button carries both
+   classes, and each pair ties on specificity — source order is what makes it
+   red rather than lime.
+
+   --on-bar, not --on-accent: this fill is --err, not the accent. The two were
+   the same colour while the accent was dark, and are not any more. */
+.dlg-btn.danger { background: var(--err); color: var(--on-bar); border-color: var(--err); }
+.dlg-btn.danger:hover:not(:disabled) { background: #9c1830; border-color: #9c1830; }
+.dlg-btn:disabled { opacity: .45; cursor: not-allowed; }
+.dlg-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* ---------------- Charts ----------------
+   Marks carry the series colour; all text here wears a text token, never the
+   data colour. See public/assets/charts.js for why each hue was chosen. */
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+.chart { position: relative; margin: 0; min-width: 0; }
+.chart figcaption {
+  font-size: 12px; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--muted); margin-bottom: 6px;
+}
+.chart-svg { width: 100%; height: 150px; display: block; overflow: visible; }
+.chart-svg:focus { outline: 2px solid var(--gold); outline-offset: 2px; }
+.chart-tick { font-size: 10px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.chart-endlabel { font-size: 11px; font-weight: 700; fill: var(--text); }
+.chart-empty { color: var(--muted); font-size: 12px; margin: 22px 0 0; }
+
+.chart-legend { display: flex; gap: 14px; margin-top: 4px; font-size: 11.5px; color: var(--muted); }
+.chart-legend span { display: flex; align-items: center; gap: 5px; }
+.chart-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+.chart-tip {
+  position: absolute; top: 20px; z-index: 5; pointer-events: none;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  padding: 7px 10px; font-size: 12px; min-width: 130px;
+  box-shadow: 0 6px 20px rgba(23, 23, 23, .12);
+}
+.chart-tip-head { color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+.chart-tip-row { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.chart-tip-key { width: 12px; height: 2px; border-radius: 1px; flex: 0 0 auto; }
+.chart-tip-row b { font-variant-numeric: tabular-nums; }
+.chart-tip-name { color: var(--muted); }
+
+.chart-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 12px; }
+.chart-table th, .chart-table td {
+  text-align: right; padding: 5px 9px; border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.chart-table thead th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; }
+.chart-table tbody th { text-align: left; font-weight: 600; }
+
+} /* @layer legacy */

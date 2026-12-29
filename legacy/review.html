@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Review — Site Tester</title>
+<link rel="stylesheet" href="/assets/theme.css" />
+<style>
+  /* This is the only page in the app somebody without an account ever sees, so
+     it carries no backoffice chrome: no nav, no links back into the app, and
+     nothing that hints at what else lives here. */
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; overflow: hidden; }
+
+  .bar {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 14px;
+    padding: 10px 16px; background: var(--accent); color: var(--on-accent);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar h1 { margin: 0; font-size: 15px; font-weight: 600; }
+  .bar .meta { font-size: 12px; opacity: .78; }
+  .bar .meta a { color: var(--on-accent); }
+  .bar .spacer { flex: 1; }
+
+  .badge {
+    padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .04em;
+    background: rgba(255,255,255,.16);
+  }
+  .badge.open { background: rgba(46,125,79,.9); }
+  .badge.paused, .badge.expired { background: rgba(163,90,21,.95); }
+  .badge.closed { background: rgba(110,104,115,.9); }
+
+  /* Segmented controls in the bar: mode and device. */
+  .seg { display: flex; border: 1px solid rgba(255,255,255,.32); border-radius: 999px; overflow: hidden; }
+  .seg button {
+    background: none; border: 0; color: var(--on-accent); font: inherit; font-size: 12.5px;
+    padding: 5px 12px; cursor: pointer; opacity: .72;
+  }
+  .seg button + button { border-left: 1px solid rgba(255,255,255,.22); }
+  .seg button.on { background: var(--gold); color: var(--text); opacity: 1; font-weight: 600; }
+  .seg button:disabled { opacity: .34; cursor: not-allowed; }
+
+  .who {
+    background: rgba(255,255,255,.14); border: 0; color: var(--on-accent);
+    font: inherit; font-size: 12.5px; padding: 5px 11px; border-radius: 999px; cursor: pointer;
+  }
+  .who:hover { background: rgba(255,255,255,.24); }
+
+  main { flex: 1; display: flex; min-height: 0; }
+
+  /* ---------------- The stage ----------------
+     The page under review, laid out at the width it was captured at and scaled
+     to fit the window. Scrolling happens here, in our document — never inside
+     the frame — because a pin is stored in page-document coordinates and an
+     inner scroll offset is invisible to us across origins. */
+  .stage { flex: 1; overflow: auto; background: var(--sunken); }
+  .stage.commenting { cursor: crosshair; }
+
+  /* A transform does not change layout size, so the zoomed-out page would still
+     claim its full width and leave the stage scrolling over empty space. The
+     frame carries the *scaled* dimensions and so drives the scrollbars; the
+     canvas inside it keeps the real ones and is scaled down into place. */
+  .frame { position: relative; }
+  .canvas { position: absolute; top: 0; left: 0; transform-origin: top left; }
+  .canvas iframe, .canvas img { display: block; border: 0; background: #fff; }
+  .canvas img { width: 100%; height: auto; }
+
+  /* Pins sit in a layer of their own, unscaled, so a marker is the same size
+     however far the page is zoomed out. Positions are computed from the scale
+     rather than inherited from it. */
+  .pins { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+  .pins.browsing { pointer-events: none; }
+  .pin {
+    position: absolute; width: 26px; height: 26px; margin: -26px 0 0 -13px;
+    border-radius: 50% 50% 50% 2px; transform: rotate(-45deg);
+    background: var(--gold); color: var(--text); border: 2px solid #fff;
+    box-shadow: 0 2px 6px rgba(0,0,0,.3); cursor: pointer; padding: 0;
+    font: inherit; font-size: 12px; font-weight: 700;
+  }
+  .pin span { display: block; transform: rotate(45deg); line-height: 22px; }
+  .pin.resolved { background: var(--ok); color: #fff; }
+  .pin.on { outline: 3px solid var(--accent2); outline-offset: 2px; z-index: 3; }
+  .pin.stale { background: var(--err); color: #fff; }
+  /* The pin about to be saved. Shown at the spot that was clicked, in the
+     accent colour, so the composer can sit clear of it without the reviewer
+     losing track of where their comment is going to land. */
+  .pin.pending {
+    background: var(--accent); color: var(--on-accent); z-index: 4;
+    cursor: default; animation: pindrop .18s ease-out;
+  }
+  @keyframes pindrop { from { transform: rotate(-45deg) scale(.4); opacity: 0; } }
+
+  /* The composer, placed next to that pin — flipped and clamped by
+     placeComposer() so it never leaves the visible part of the stage. */
+  .composer {
+    position: absolute; z-index: 5; width: 304px; max-width: calc(100% - 16px);
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: 0 14px 38px rgba(0,0,0,.26); overflow: hidden;
+  }
+  .composer .chead {
+    display: flex; align-items: center; gap: 8px; padding: 9px 12px;
+    background: var(--panel2); border-bottom: 1px solid var(--line);
+    font-size: 12px; font-weight: 700;
+  }
+  .composer .numchip {
+    flex: 0 0 auto; width: 21px; height: 21px; border-radius: 50%;
+    background: var(--accent); color: var(--on-accent);
+    font-size: 11px; font-weight: 700; line-height: 21px; text-align: center;
+  }
+  .composer .cbody { padding: 12px; }
+  .composer textarea {
+    display: block; width: 100%; min-height: 82px; resize: vertical; padding: 9px 10px;
+    font: inherit; font-size: 13px; background: var(--panel2);
+    border: 1px solid var(--line); border-radius: 7px; color: var(--text);
+  }
+  .composer textarea:focus, .composer select:focus {
+    outline: none; border-color: var(--gold); box-shadow: var(--focus-ring);
+  }
+  .composer .row { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+  .composer .row.actions { justify-content: flex-end; }
+  .composer .row select { flex: 1; }
+  .composer .chint { flex: 1; font-size: 11.5px; color: var(--muted); }
+  .composer select, .side select {
+    font: inherit; font-size: 12.5px; padding: 5px 8px; background: var(--panel2);
+    border: 1px solid var(--line); border-radius: 7px; color: var(--text);
+  }
+  .composer button, .side button.primary {
+    font: inherit; font-size: 13px; font-weight: 600; padding: 7px 13px; cursor: pointer;
+    background: var(--accent); color: var(--on-accent); border: 0; border-radius: 7px;
+  }
+  .composer button.ghost, .side button.ghost {
+    background: none; color: var(--muted); border: 1px solid var(--line);
+  }
+  .composer button:disabled { opacity: .5; cursor: not-allowed; }
+
+  /* ---------------- The sidebar ---------------- */
+  .side {
+    flex: 0 0 340px; display: flex; flex-direction: column; min-height: 0;
+    background: var(--panel); border-left: 1px solid var(--line);
+  }
+  .side header {
+    flex: 0 0 auto; padding: 11px 14px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 8px; font-size: 13px;
+  }
+  .side header .spacer { flex: 1; }
+  .side .list { flex: 1; overflow: auto; padding: 10px 12px 24px; }
+  .side .empty { color: var(--muted); font-size: 13px; padding: 18px 4px; }
+
+  .cmt {
+    border: 1px solid var(--line); border-radius: 9px; padding: 10px 11px;
+    margin-bottom: 9px; background: var(--panel); cursor: pointer;
+  }
+  .cmt:hover { border-color: var(--gold); }
+  .cmt.on { border-color: var(--accent2); box-shadow: var(--focus-ring); }
+  .cmt.resolved { background: var(--sunken); }
+  .cmt .top { display: flex; align-items: baseline; gap: 7px; font-size: 12px; }
+  .cmt .num {
+    flex: 0 0 auto; width: 19px; height: 19px; border-radius: 50%; text-align: center;
+    line-height: 19px; font-size: 11px; font-weight: 700;
+    background: var(--gold); color: var(--text);
+  }
+  .cmt.resolved .num { background: var(--ok); color: #fff; }
+  .cmt .author { font-weight: 700; }
+  .cmt .when { color: var(--muted); margin-left: auto; font-size: 11.5px; }
+  .cmt .body { margin: 6px 0 0; font-size: 13px; white-space: pre-wrap; word-break: break-word; }
+  .cmt .tag {
+    display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px;
+    font-weight: 600; color: #fff;
+  }
+  .cmt .acts { display: flex; gap: 7px; margin-top: 8px; }
+  .cmt .acts button {
+    font: inherit; font-size: 12px; padding: 4px 9px; cursor: pointer;
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; color: var(--muted);
+  }
+  .cmt .acts button:hover { border-color: var(--gold); color: var(--text); }
+  .reply {
+    margin: 8px 0 0 12px; padding: 7px 9px; border-left: 2px solid var(--line);
+    font-size: 12.5px;
+  }
+  .reply .author { font-weight: 700; }
+  .reply .body { margin: 3px 0 0; white-space: pre-wrap; word-break: break-word; }
+  .replybox { margin-top: 8px; }
+  .replybox textarea {
+    width: 100%; min-height: 52px; resize: vertical; padding: 7px 9px; font: inherit;
+    font-size: 12.5px; background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 7px; color: var(--text);
+  }
+
+  .notice {
+    padding: 9px 12px; margin: 0 0 10px; border-radius: 8px; font-size: 12.5px;
+    background: rgba(163,90,21,.09); border: 1px solid rgba(163,90,21,.3); color: var(--warn);
+  }
+  .full {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    padding: 40px; text-align: center; color: var(--muted);
+  }
+  .toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+    background: var(--accent); color: var(--on-accent); padding: 10px 16px;
+    border-radius: 8px; font-size: 13px; z-index: 50; max-width: 80vw;
+  }
+  .toast.err { background: var(--err); }
+
+  @media (max-width: 880px) {
+    main { flex-direction: column; }
+    .side { flex: 0 0 46%; border-left: 0; border-top: 1px solid var(--line); }
+    .bar { flex-wrap: wrap; gap: 8px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <div>
+    <h1 id="title">Loading…</h1>
+    <div class="meta" id="meta"></div>
+  </div>
+  <span class="badge" id="state" style="display:none"></span>
+  <div class="spacer"></div>
+  <div class="seg" id="deviceSeg" style="display:none"></div>
+  <div class="seg" id="modeSeg" style="display:none">
+    <button type="button" data-mode="comment">💬 Comment</button>
+    <button type="button" data-mode="browse">🖱 Browse</button>
+  </div>
+  <button class="who" id="who" style="display:none"></button>
+</div>
+
+<main id="main">
+  <div class="stage" id="stage">
+    <div class="frame" id="frame">
+      <div class="canvas" id="canvas"></div>
+      <div class="pins" id="pins"></div>
+    </div>
+  </div>
+  <div class="side" id="side">
+    <header>
+      <strong id="count">Comments</strong>
+      <div class="spacer"></div>
+      <select id="filter">
+        <option value="open">Open only</option>
+        <option value="all">All</option>
+        <option value="resolved">Resolved</option>
+      </select>
+    </header>
+    <div class="list" id="list"></div>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+// Every string on this page came from somebody else — the sender's title, the
+// reviewed page's URL, another reviewer's comment — so all of it is escaped on
+// the way into the DOM.
+function esc(s) {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function toast(msg, bad) {
+  const el = document.createElement('div');
+  el.className = 'toast' + (bad ? ' err' : '');
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 4200);
+}
+
+const TOKEN = new URLSearchParams(location.search).get('t') || '';
+const API = '/api/review/' + encodeURIComponent(TOKEN);
+
+let data = null;        // the last payload from the server
+let scale = 1;          // canvas zoom, so pins can be placed in page coordinates
+let mode = 'comment';   // 'comment' places pins; 'browse' clicks through to the page
+let device = null;      // which width is on screen; null until loaded
+let selected = null;    // id of the comment whose thread is open
+let pending = null;     // {xPct, yPx} of a pin being placed but not yet posted
+let replyTo = null;     // id of the comment being replied to
+
+// The reviewer's name, asked once and kept locally. Not a login: it labels the
+// comment so a thread reads like a conversation.
+const NAME_KEY = 'siteTesterReviewerName';
+let myName = localStorage.getItem(NAME_KEY) || '';
+
+async function call(path, opts) {
+  const r = await fetch(path, opts);
+  const isJson = (r.headers.get('content-type') || '').includes('application/json');
+  const body = isJson ? await r.json().catch(() => ({})) : {};
+  if (!r.ok) throw new Error(body.error || ('HTTP ' + r.status));
+  return body;
+}
+
+const post = (path, payload) =>
+  call(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload || {}),
+  });
+
+/* ---------------- Loading ---------------- */
+
+async function load() {
+  if (!TOKEN) return dead('This link is missing its review code.');
+  try {
+    data = await call(API);
+  } catch (err) {
+    return dead(err.message === 'Review not found'
+      ? 'This review link is not valid.'
+      : err.message);
+  }
+  if (device === null) device = deviceForWidth(data.viewportW);
+  render();
+}
+
+// Replace the whole page with one sentence. A guest who followed a dead link
+// needs to know that and nothing else.
+function dead(message) {
+  $('main').innerHTML = '<div class="full"><div><h2 style="margin:0 0 8px;color:var(--text)">Nothing to review</h2>' +
+    '<p style="margin:0">' + esc(message) + '</p></div></div>';
+  $('title').textContent = 'Review unavailable';
+  $('meta').textContent = '';
+}
+
+const deviceForWidth = (w) => {
+  const hit = (data.devices || []).find((d) => d.width === w);
+  return hit ? hit.key : 'desktop';
+};
+const widthFor = (key) => {
+  const hit = (data.devices || []).find((d) => d.key === key);
+  return hit ? hit.width : data.viewportW;
+};
+
+// Comments can only be pinned at the width the page was captured at: that is
+// the only width whose page height we know, and a pin needs one. Other widths
+// are still worth offering — a reviewer wants to see the phone layout — so they
+// are shown live, scrolling inside the frame, with pinning off.
+const atCaptureWidth = () => widthFor(device) === data.viewportW;
+const canPin = () => data.canComment && atCaptureWidth();
+
+/* ---------------- Chrome ---------------- */
+
+function render() {
+  $('title').textContent = data.title;
+  const captured = data.capturedAt ? ' · captured ' + timeAgo(data.capturedAt) : '';
+  const due = data.deadline ? ' · feedback due ' + new Date(data.deadline).toLocaleDateString() : '';
+  $('meta').innerHTML = '<a href="' + esc(data.url) + '" target="_blank" rel="noopener noreferrer">' +
+    esc(data.url) + '</a>' + esc(captured + due);
+
+  const badge = $('state');
+  badge.style.display = '';
+  badge.className = 'badge ' + data.status;
+  badge.textContent = data.status;
+
+  renderDeviceSeg();
+  renderModeSeg();
+
+  $('who').style.display = '';
+  $('who').textContent = myName ? '👤 ' + myName : '👤 Set your name';
+
+  renderStage();
+  renderList();
+}
+
+function renderDeviceSeg() {
+  // Only worth offering on a framed review: a stored screenshot is one width,
+  // and pretending otherwise would just scale an image.
+  if (data.mode !== 'iframe') return;
+  const seg = $('deviceSeg');
+  seg.style.display = '';
+  seg.innerHTML = (data.devices || []).map((d) =>
+    '<button type="button" data-dev="' + esc(d.key) + '"' +
+      (d.key === device ? ' class="on"' : '') + '>' + esc(d.label) + '</button>'
+  ).join('');
+}
+
+function renderModeSeg() {
+  const seg = $('modeSeg');
+  // Browse mode only means anything over a live frame — there is nothing to
+  // click through to on a screenshot.
+  if (data.mode !== 'iframe') { seg.style.display = 'none'; mode = 'comment'; return; }
+  seg.style.display = '';
+  for (const b of seg.querySelectorAll('button')) {
+    b.classList.toggle('on', b.dataset.mode === mode);
+    b.disabled = b.dataset.mode === 'comment' && !canPin();
+  }
+}
+
+/* ---------------- The stage ---------------- */
+
+function renderStage() {
+  const stage = $('stage');
+  const canvas = $('canvas');
+  const width = widthFor(device);
+  const pinnable = atCaptureWidth();
+
+  // Fit the captured width into the space available, never magnifying past 1:1.
+  // The -2 leaves room for the frame's own border so fitting does not itself
+  // produce a horizontal scrollbar.
+  scale = Math.min(1, (stage.clientWidth - 2) / width);
+
+  // Full page height where we know it, so our scrollbar is the only one and a
+  // pin's Y is simply its offset down the document. At any other width we have
+  // no height to trust, so the frame scrolls itself instead.
+  const height = pinnable && data.pageHeight
+    ? data.pageHeight
+    : Math.round((stage.clientHeight - 2) / scale);
+
+  canvas.style.transform = 'scale(' + scale + ')';
+  canvas.style.width = width + 'px';
+  canvas.style.height = height + 'px';
+  $('frame').style.width = Math.round(width * scale) + 'px';
+  $('frame').style.height = Math.round(height * scale) + 'px';
+
+  if (data.mode === 'iframe') {
+    // Re-created only when the width or the scroll behaviour changes; rebuilding
+    // on every render would reload the site under the reviewer every time they
+    // typed a comment.
+    const existing = canvas.querySelector('iframe');
+    if (!existing || existing.dataset.w !== String(width) || existing.dataset.pin !== String(pinnable)) {
+      canvas.innerHTML =
+        // No allow-top-navigation in the sandbox list, so a site that tries to
+        // break out of frames cannot take the reviewer's tab with it. The rest
+        // is granted because a page stripped of scripts, forms and storage is
+        // not the page anyone is being asked to sign off.
+        '<iframe src="' + esc(data.url) + '" data-w="' + width + '" data-pin="' + pinnable + '"' +
+        ' width="' + width + '" height="' + height + '"' +
+        ' scrolling="' + (pinnable ? 'no' : 'auto') + '" referrerpolicy="no-referrer"' +
+        ' sandbox="allow-same-origin allow-scripts allow-forms allow-popups' +
+        ' allow-popups-to-escape-sandbox allow-downloads"></iframe>';
+    } else {
+      existing.height = height;
+    }
+  } else if (!canvas.querySelector('img')) {
+    canvas.innerHTML = '<img src="' + API + '/shot" alt="' + esc(data.title) + '" />';
+  }
+
+  $('pins').classList.toggle('browsing', mode === 'browse' || !pinnable);
+  stage.classList.toggle('commenting', mode === 'comment' && canPin());
+  renderPins();
+}
+
+const topLevel = () => data.comments.filter((c) => !c.parentId);
+const repliesTo = (id) => data.comments.filter((c) => c.parentId === id);
+const numberOf = (c) => topLevel().indexOf(c) + 1;
+
+function renderPins() {
+  const pins = $('pins');
+  if (!atCaptureWidth()) { pins.innerHTML = ''; return; }
+
+  const html = topLevel()
+    .filter((c) => c.xPct !== null && c.yPx !== null)
+    .filter((c) => (filterValue() === 'all' ? true : c.status === filterValue()))
+    .map((c) => {
+      // A pin past the bottom of the page means the page got shorter since the
+      // comment was left. Flagged rather than hidden: it is still real feedback,
+      // and "this moved" is information.
+      const stale = data.pageHeight && c.yPx > data.pageHeight;
+      return '<button type="button" class="pin' +
+        (c.status === 'resolved' ? ' resolved' : '') +
+        (stale ? ' stale' : '') +
+        (selected === c.id ? ' on' : '') +
+        '" data-cid="' + c.id + '"' +
+        ' title="' + esc(c.author + (stale ? ' — this pin is past the end of the page now' : '')) + '"' +
+        ' style="left:' + (c.xPct * 100) + '%;top:' + Math.round(c.yPx * scale) + 'px">' +
+        '<span>' + numberOf(c) + '</span></button>';
+    })
+    .join('');
+
+  pins.innerHTML = html + (pending ? pendingComposer() : '');
+  if (pending) {
+    // Placement needs the card's real height, which only exists once it is in
+    // the document — so it is written here rather than into the markup above.
+    placeComposer();
+    const ta = pins.querySelector('#newBody');
+    if (ta) ta.focus();
+  }
+}
+
+function pendingComposer() {
+  const n = topLevel().length + 1;
+  return '<button type="button" class="pin pending" tabindex="-1" aria-hidden="true"' +
+      ' style="left:' + (pending.xPct * 100) + '%;top:' + Math.round(pending.yPx * scale) + 'px">' +
+      '<span>' + n + '</span></button>' +
+    '<div class="composer" id="composer">' +
+      '<div class="chead"><span class="numchip">' + n + '</span>New comment</div>' +
+      '<div class="cbody">' +
+        '<textarea id="newBody" placeholder="What needs to change here?"></textarea>' +
+        (data.labels.length ? '<div class="row">' + labelSelect('newLabel') + '</div>' : '') +
+        '<div class="row actions">' +
+          '<span class="chint">Esc to cancel</span>' +
+          '<button type="button" class="ghost" id="newCancel">Cancel</button>' +
+          '<button type="button" id="newSave">Comment</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+}
+
+// Put the composer beside its pin without letting it leave the screen. It sits
+// in the pin layer, which is as tall as the whole page, so "on screen" means
+// inside the part of the stage currently scrolled into view — a card placed
+// naively next to a pin near the right edge or the bottom of a long page would
+// otherwise open somewhere the reviewer cannot see or reach.
+function placeComposer() {
+  const card = $('composer');
+  const layer = $('pins');
+  const stage = $('stage');
+  if (!card || !layer) return;
+
+  const layerW = layer.clientWidth;
+  const w = card.offsetWidth;
+  const h = card.offsetHeight;
+  const px = pending.xPct * layerW;
+  const py = pending.yPx * scale;
+  // Clear of the marker rather than touching it. The pin is a rotated square,
+  // so its real footprint is the diagonal (~37px) and not the 26px it is drawn
+  // at — a smaller gap leaves the card resting against it.
+  const GAP = 24;
+
+  // Prefer the right of the pin, flip to the left when it would not fit, then
+  // clamp — on a narrow stage neither side fits and clamping is all there is.
+  let left = px + GAP;
+  if (left + w > layerW - 8) left = px - w - GAP;
+  left = Math.max(8, Math.min(left, layerW - w - 8));
+
+  const top = Math.max(
+    stage.scrollTop + 8,
+    Math.min(py - 28, stage.scrollTop + stage.clientHeight - h - 8)
+  );
+
+  card.style.left = Math.round(left) + 'px';
+  card.style.top = Math.round(top) + 'px';
+}
+
+function labelSelect(id) {
+  if (!data.labels.length) return '';
+  return '<select id="' + id + '"><option value="">No label</option>' +
+    data.labels.map((l) => '<option value="' + esc(l.name) + '">' + esc(l.name) + '</option>').join('') +
+    '</select>';
+}
+
+/* ---------------- The sidebar ---------------- */
+
+const filterValue = () => $('filter').value;
+
+function renderList() {
+  const all = topLevel();
+  const open = all.filter((c) => c.status === 'open').length;
+  $('count').textContent = all.length
+    ? open + ' open · ' + all.length + ' total'
+    : 'No comments yet';
+
+  const shown = all.filter((c) => (filterValue() === 'all' ? true : c.status === filterValue()));
+  if (!shown.length) {
+    $('list').innerHTML = '<div class="empty">' +
+      (data.canComment
+        ? (all.length ? 'Nothing here with that filter.' :
+            'Click anywhere on the page to leave your first comment.')
+        : esc(data.reason || 'This review is not accepting comments.')) +
+      '</div>';
+    return;
+  }
+
+  const notice = data.canComment
+    ? (canPin() ? '' : '<div class="notice">You are viewing the ' + esc(device) +
+        ' layout. Switch back to the width this review was captured at (' +
+        data.viewportW + 'px) to add comments.</div>')
+    : '<div class="notice">' + esc(data.reason) + '</div>';
+
+  $('list').innerHTML = notice + shown.map(cardFor).join('');
+}
+
+function cardFor(c) {
+  const replies = repliesTo(c.id);
+  const isOpen = selected === c.id;
+  const tag = c.label ? '<span class="tag" style="background:' + esc(colourFor(c.label)) + '">' +
+    esc(c.label) + '</span> ' : '';
+
+  return '<div class="cmt' + (c.status === 'resolved' ? ' resolved' : '') +
+      (isOpen ? ' on' : '') + '" data-cid="' + c.id + '">' +
+    '<div class="top"><span class="num">' + numberOf(c) + '</span>' +
+      '<span class="author">' + esc(c.author) + '</span>' +
+      (c.device ? '<span class="when">on ' + esc(c.device) + '</span>' : '') +
+      '<span class="when">' + esc(timeAgo(c.createdAt)) + '</span></div>' +
+    '<p class="body">' + tag + esc(c.body) + '</p>' +
+    (c.status === 'resolved' && c.resolvedBy
+      ? '<div class="when" style="margin-top:5px;color:var(--ok)">✓ Resolved by ' +
+        esc(c.resolvedBy) + '</div>'
+      : '') +
+    replies.map((r) =>
+      '<div class="reply"><span class="author">' + esc(r.author) + '</span> ' +
+      '<span class="when">' + esc(timeAgo(r.createdAt)) + '</span>' +
+      '<p class="body">' + esc(r.body) + '</p></div>'
+    ).join('') +
+    (isOpen && data.canComment
+      ? '<div class="acts">' +
+          '<button type="button" data-act="reply" data-cid="' + c.id + '">↩ Reply</button>' +
+          '<button type="button" data-act="status" data-cid="' + c.id + '" data-to="' +
+            (c.status === 'resolved' ? 'open' : 'resolved') + '">' +
+            (c.status === 'resolved' ? '↺ Reopen' : '✓ Resolve') + '</button>' +
+        '</div>' +
+        (replyTo === c.id
+          ? '<div class="replybox"><textarea id="replyBody" placeholder="Reply…"></textarea>' +
+            '<div class="acts"><button type="button" class="primary" data-act="replysave" data-cid="' +
+              c.id + '">Reply</button>' +
+            '<button type="button" data-act="replycancel">Cancel</button></div></div>'
+          : '')
+      : '') +
+    '</div>';
+}
+
+const colourFor = (name) => {
+  const hit = data.labels.find((l) => l.name === name);
+  return hit ? hit.colour : '#6e5c79';
+};
+
+function timeAgo(iso) {
+  const ms = Date.now() - Date.parse(iso);
+  if (!Number.isFinite(ms)) return '';
+  const mins = Math.round(ms / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return mins + 'm ago';
+  const hrs = Math.round(mins / 60);
+  if (hrs < 24) return hrs + 'h ago';
+  const days = Math.round(hrs / 24);
+  return days < 30 ? days + 'd ago' : new Date(iso).toLocaleDateString();
+}
+
+/* ---------------- Identity ---------------- */
+
+// Asked for once, on the first thing the reviewer tries to do, rather than as a
+// gate on the page: somebody who only wants to read the feedback should not have
+// to introduce themselves first.
+function ensureName() {
+  if (myName) return true;
+  const entered = (prompt('Your name, so your comments are attributed:') || '').trim();
+  if (!entered) return false;
+  myName = entered.slice(0, 60);
+  localStorage.setItem(NAME_KEY, myName);
+  $('who').textContent = '👤 ' + myName;
+  return true;
+}
+
+/* ---------------- Events ---------------- */
+
+$('who').addEventListener('click', () => {
+  const entered = (prompt('Your name:', myName) || '').trim();
+  if (!entered) return;
+  myName = entered.slice(0, 60);
+  localStorage.setItem(NAME_KEY, myName);
+  $('who').textContent = '👤 ' + myName;
+});
+
+$('deviceSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-dev]');
+  if (!b) return;
+  device = b.dataset.dev;
+  pending = null;
+  render();
+});
+
+$('modeSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-mode]');
+  if (!b || b.disabled) return;
+  mode = b.dataset.mode;
+  pending = null;
+  renderModeSeg();
+  renderStage();
+});
+
+$('filter').addEventListener('change', () => { renderList(); renderPins(); });
+
+// Everything that happens over the page — selecting an existing pin, placing a
+// new one, and the composer that follows — is delegated from the pin layer,
+// which is re-rendered on every change and so cannot hold bound handlers.
+$('pins').addEventListener('click', async (e) => {
+  if (e.target.id === 'newCancel') { pending = null; renderPins(); return; }
+
+  if (e.target.id === 'newSave') {
+    const body = ($('newBody') || {}).value || '';
+    if (!body.trim()) { toast('Write something first.', true); return; }
+    e.target.disabled = true;
+    try {
+      await post(API + '/comments', {
+        authorName: myName,
+        body,
+        label: ($('newLabel') || {}).value || '',
+        xPct: pending.xPct,
+        yPx: pending.yPx,
+        device,
+      });
+      pending = null;
+      await load();
+      toast('Comment added.');
+    } catch (err) {
+      e.target.disabled = false;
+      toast(err.message, true);
+    }
+    return;
+  }
+
+  // A click anywhere else in the open composer — the textarea, the label
+  // select — must not be read as a request to move the pin.
+  if (e.target.closest('.composer')) return;
+
+  const pin = e.target.closest('.pin[data-cid]');
+  if (pin) {
+    selected = Number(pin.dataset.cid);
+    replyTo = null;
+    renderPins();
+    renderList();
+    const card = $('list').querySelector('.cmt[data-cid="' + selected + '"]');
+    if (card) card.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+
+  if (mode !== 'comment' || !canPin()) return;
+  if (!ensureName()) return;
+
+  // The click lands on the unscaled overlay, so both coordinates are divided
+  // back out of the current zoom to reach page coordinates.
+  const box = $('pins').getBoundingClientRect();
+  pending = {
+    xPct: Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)),
+    yPx: Math.max(0, Math.round((e.clientY - box.top) / scale)),
+  };
+  selected = null;
+  renderPins();
+});
+
+$('list').addEventListener('click', async (e) => {
+  const act = e.target.closest('button[data-act]');
+  if (!act) {
+    const card = e.target.closest('.cmt[data-cid]');
+    if (!card) return;
+    const id = Number(card.dataset.cid);
+    selected = selected === id ? null : id;
+    replyTo = null;
+    renderList();
+    renderPins();
+    return;
+  }
+
+  const id = Number(act.dataset.cid);
+  if (act.dataset.act === 'reply') {
+    if (!ensureName()) return;
+    replyTo = id;
+    renderList();
+    const ta = $('replyBody');
+    if (ta) ta.focus();
+    return;
+  }
+  if (act.dataset.act === 'replycancel') { replyTo = null; renderList(); return; }
+
+  if (act.dataset.act === 'replysave') {
+    const body = ($('replyBody') || {}).value || '';
+    if (!body.trim()) { toast('Write something first.', true); return; }
+    act.disabled = true;
+    try {
+      await post(API + '/comments', { authorName: myName, body, parentId: id });
+      replyTo = null;
+      await load();
+    } catch (err) {
+      act.disabled = false;
+      toast(err.message, true);
+    }
+    return;
+  }
+
+  if (act.dataset.act === 'status') {
+    if (!ensureName()) return;
+    try {
+      await post(API + '/comments/' + id + '/status', {
+        status: act.dataset.to,
+        authorName: myName,
+      });
+      await load();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+});
+
+// The two keys anybody writing in a box expects to work. Nothing else is bound:
+// the reviewer is typing prose, and a page that swallows letters as shortcuts is
+// worse than one with none.
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (pending) { pending = null; renderPins(); }
+    else if (replyTo) { replyTo = null; renderList(); }
+    return;
+  }
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+    const save = pending
+      ? $('newSave')
+      : replyTo && document.querySelector('button[data-act="replysave"]');
+    if (save) { e.preventDefault(); save.click(); }
+  }
+});
+
+// Zoom is a function of the window, so it has to be recomputed when the window
+// changes. The frame is not rebuilt — only measured — so this does not reload
+// the site under the reviewer.
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { if (data) renderStage(); }, 150);
+});
+
+// Pick up other people's comments without a refresh. Paused while the tab is in
+// the background, and skipped mid-compose so a poll cannot wipe half-typed text.
+setInterval(() => {
+  if (document.hidden || !data || pending || replyTo) return;
+  load().catch(() => {});
+}, 20000);
+
+load();
+</script>
+</body>
+</html>
